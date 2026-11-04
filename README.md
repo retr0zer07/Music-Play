@@ -1,12 +1,27 @@
 # Sphere Music
 
 Reproductor Android nativo de música local, inspirado en la facilidad de uso de
-Lark Player, con diseño e identidad propios. Kotlin, Jetpack Compose y Media3.
+Spotify en su claridad y navegación, con diseño e identidad propios, sin copiar
+su marca ni sus pantallas. Kotlin, Jetpack Compose y Media3.
 Interfaz en español, tema oscuro, acentos violeta/verde y portadas generativas
 cuando el archivo no tiene una portada disponible.
 
 ## Qué incluye esta versión
 
+- Interfaz refinada: superficies grafito, tipografía jerarquizada, buscador sin
+  bordes recargados y navegación con acentos violeta. Mantiene el inicio directo
+  a la biblioteca, sin recomendaciones ficticias ni contenido online.
+- Álbumes con portadas cuadradas y playlists con portada de una canción de la
+  lista. Los contadores distinguen canciones, álbumes y playlists, y responden
+  a la búsqueda; no cuentan archivos que ya no están en el dispositivo.
+- Mini-reproductor flotante con control de reproducción destacado y progreso
+  dibujado sin recomponer la biblioteca. El reproductor conserva el vinilo,
+  incorpora favoritos junto al título y muestra el origen local del audio.
+- Los cambios de posición no vuelven a filtrar, agrupar ni ordenar la biblioteca.
+  Selección y conteos usan índices recordados; el vinilo y el ecualizador
+  actualizan dibujo/capas gráficas sin recomposición por fotograma.
+  Esto reduce trabajo de interfaz, pero la fluidez depende también del dispositivo
+  y del tamaño de la biblioteca; no se garantiza una tasa de fotogramas.
 - WhatsApp y WhatsApp Business excluidos por carpeta (no se borran archivos).
 - Selección múltiple sin perder las portadas: mantén pulsada una canción o usa
   **Seleccionar canciones**; reproduce a continuación, agrega a playlist, comparte

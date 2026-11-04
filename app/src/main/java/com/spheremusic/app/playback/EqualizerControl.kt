@@ -111,7 +111,11 @@ object EqualizerControl {
         } catch (error: IllegalStateException) { failed(error)
         } catch (error: IllegalArgumentException) { failed(error)
         } catch (error: UnsupportedOperationException) { failed(error)
-        } catch (error: SecurityException) { failed(error) }
+        } catch (error: SecurityException) { failed(error)
+        } catch (error: RuntimeException) {
+            // AudioEffect reports a missing effect engine with a plain RuntimeException.
+            if (error.javaClass == RuntimeException::class.java) failed(error) else throw error
+        }
     }
 
     private fun failed(error: Exception) {

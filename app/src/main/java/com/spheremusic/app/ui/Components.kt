@@ -1,6 +1,8 @@
 package com.spheremusic.app.ui
 
+import android.util.Log
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -34,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -51,6 +54,13 @@ import com.spheremusic.app.R
 import com.spheremusic.app.data.Song
 import java.util.Locale
 
+private val artworkPalettes = listOf(
+    listOf(Color(0xFF7964AE), Color(0xFF26213D)),
+    listOf(Color(0xFF43958D), Color(0xFF172E38)),
+    listOf(Color(0xFFBF8071), Color(0xFF3C263D)),
+    listOf(Color(0xFF6D86B8), Color(0xFF232B42)),
+)
+
 fun formatTime(milliseconds: Long): String {
     val total = milliseconds.coerceAtLeast(0) / 1_000
     return if (total >= 3_600) {
@@ -61,40 +71,43 @@ fun formatTime(milliseconds: Long): String {
 }
 
 @Composable
-fun Artwork(song: Song?, modifier: Modifier = Modifier) {
-    val palettes = listOf(
-        listOf(Color(0xFF6E4BB5), Color(0xFF25133E)),
-        listOf(Color(0xFF2C8C85), Color(0xFF102F41)),
-        listOf(Color(0xFFBA685D), Color(0xFF44274F)),
-        listOf(Color(0xFF647FC2), Color(0xFF242244)),
-    )
-    val palette = palettes[Math.floorMod(song?.albumId ?: 0L, palettes.size.toLong()).toInt()]
+fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp)) {
+    val palette = artworkPalettes[Math.floorMod(song?.albumId ?: 0L, artworkPalettes.size.toLong()).toInt()]
+    val brush = remember(palette) { Brush.linearGradient(palette) }
     var failed by remember(song?.artworkUri) { mutableStateOf(false) }
+    var loaded by remember(song?.artworkUri) { mutableStateOf(false) }
     val description = stringResource(R.string.cover_description, song?.album.orEmpty())
-    Box(modifier.semantics { contentDescription = description }.clip(RoundedCornerShape(20.dp))
-        .background(Brush.linearGradient(palette)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val radius = size.minDimension
-            for (ring in 1..4) {
-                drawCircle(
-                    Color.White.copy(alpha = 0.10f), radius * ring / 8,
-                    Offset(size.width * 0.62f, size.height * 0.42f), style = Stroke(radius * 0.004f),
+    Box(modifier.semantics { contentDescription = description }.clip(shape)
+        .background(brush), contentAlignment = Alignment.Center) {
+        if (!loaded) {
+            Canvas(Modifier.fillMaxSize()) {
+                val radius = size.minDimension
+                for (ring in 1..4) {
+                    drawCircle(
+                        Color.White.copy(alpha = 0.10f), radius * ring / 8,
+                        Offset(size.width * 0.62f, size.height * 0.42f), style = Stroke(radius * 0.004f),
+                    )
+                }
+                drawLine(
+                    Color.White.copy(alpha = 0.12f),
+                    Offset(0f, size.height * 0.85f), Offset(size.width, size.height * 0.2f),
+                    strokeWidth = radius * 0.10f,
                 )
             }
-            drawLine(
-                Color.White.copy(alpha = 0.12f),
-                Offset(0f, size.height * 0.85f), Offset(size.width, size.height * 0.2f),
-                strokeWidth = radius * 0.10f,
-            )
+            Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.34f), tint = Color.White.copy(alpha = 0.8f))
         }
-        Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.34f), tint = Color.White.copy(alpha = 0.8f))
         if (song?.artworkUri != null && !failed) {
             AsyncImage(
                 model = song.artworkUri,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                onError = { failed = true },
+                onSuccess = { loaded = true },
+                onError = {
+                    Log.d("SphereMusic", "Artwork unavailable", it.result.throwable)
+                    failed = true
+                    loaded = false
+                },
             )
         }
     }
@@ -119,14 +132,15 @@ fun SongRow(
     batchSelected: Boolean? = null, onLongPress: (() -> Unit)? = null,
 ) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(if (batchSelected == true || selected) SpherePurple.copy(alpha = 0.16f) else Color.Transparent)
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (batchSelected == true || selected) SpherePurple.copy(alpha = 0.10f) else Color.Transparent)
+            .border(1.dp, if (batchSelected == true) SpherePurple.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(54.dp)) {
+        Box(Modifier.size(52.dp)) {
             Artwork(song, Modifier.fillMaxSize())
             if (batchSelected != null) Checkbox(
                 batchSelected, null,
@@ -135,9 +149,10 @@ fun SongRow(
             )
         }
         Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 song.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold, color = if (selected) SpherePurple else MaterialTheme.colorScheme.onSurface,
             )
             Text(song.artist, color = SphereMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

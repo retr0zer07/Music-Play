@@ -6,11 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,8 +42,8 @@ internal val PlaybackPhaseKey = SemanticsPropertyKey<Float>("PlaybackAnimationPh
 internal var SemanticsPropertyReceiver.playbackPhase by PlaybackPhaseKey
 
 @Composable
-private fun playbackPhase(playing: Boolean, identity: Long, periodMs: Float): Float {
-    var phase by remember(identity) { mutableFloatStateOf(0f) }
+private fun playbackPhase(playing: Boolean, identity: Long, periodMs: Float): State<Float> {
+    val phase = remember(identity) { mutableFloatStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(playing, identity, lifecycle) {
         if (!playing) return@LaunchedEffect
@@ -55,7 +54,7 @@ private fun playbackPhase(playing: Boolean, identity: Long, periodMs: Float): Fl
                 withFrameNanos { now ->
                     if (scale > 0f) {
                         val elapsedMs = ((now - previous) / 1_000_000f).coerceIn(0f, 100f)
-                        phase = (phase + elapsedMs / (periodMs * scale)) % 1f
+                        phase.floatValue = (phase.floatValue + elapsedMs / (periodMs * scale)) % 1f
                     }
                     previous = now
                 }
@@ -71,12 +70,12 @@ fun PlaybackEqualizer(playing: Boolean, song: Song, modifier: Modifier = Modifie
     val description = stringResource(if (playing) R.string.song_playing else R.string.song_paused, song.title)
     Canvas(modifier.semantics {
         contentDescription = description
-        playbackPhase = phase
+        playbackPhase = phase.value
     }) {
         val barWidth = size.width / 7f
         repeat(4) { bar ->
             val fraction = if (playing) {
-                0.3f + 0.7f * (0.5f + 0.5f * sin((phase * 2 * Math.PI + bar * 1.7).toFloat()))
+                0.3f + 0.7f * (0.5f + 0.5f * sin((phase.value * 2 * Math.PI + bar * 1.7).toFloat()))
             } else 0.22f + bar % 2 * 0.12f
             val height = size.height * fraction
             drawRoundRect(
@@ -97,12 +96,12 @@ fun RecordArtwork(song: Song, playing: Boolean, modifier: Modifier = Modifier) {
         modifier.semantics {
             contentDescription = description
             stateDescription = status
-            playbackPhase = phase
+            playbackPhase = phase.value
         },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer { rotationZ = phase * 360f }
+            Modifier.fillMaxSize().graphicsLayer { rotationZ = phase.value * 360f }
                 .clip(CircleShape).background(Color(0xFF111017)),
             contentAlignment = Alignment.Center,
         ) {

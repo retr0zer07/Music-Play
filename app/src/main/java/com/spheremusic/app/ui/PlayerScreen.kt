@@ -1,6 +1,7 @@
 package com.spheremusic.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,7 +51,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -98,6 +102,7 @@ fun PlayerScreen(
     onLyricsFolder: () -> Unit = {},
     onSongActions: (Song) -> Unit = {},
     onSearchLyrics: (Song) -> Unit = {},
+    playbackPosition: () -> Long = { state.positionMs },
 ) {
     val song = state.current ?: return
     var queueOpen by rememberSaveable { mutableStateOf(false) }
@@ -106,7 +111,10 @@ fun PlayerScreen(
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val lyrics = state.lyrics
-    val active = lyrics?.activeIndex(state.positionMs) ?: -1
+    val lyricsSurface = lerp(LocalArtworkBackground.current, SphereElevated, 0.7f)
+    val currentPosition = rememberUpdatedState(playbackPosition)
+    // Only the active lyric index invalidates this screen; the progress row reads position on its own.
+    val active by remember(lyrics) { derivedStateOf { lyrics?.activeIndex(currentPosition.value()) ?: -1 } }
     LaunchedEffect(song.id) { list.scrollToItem(0) }
     LaunchedEffect(song.id, active) {
         // Follow timed lyrics only after the listener scrolls into them, never pull them off the cover.
@@ -123,7 +131,7 @@ fun PlayerScreen(
             val window = checkNotNull(view.parent as? DialogWindowProvider).window
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
             window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(12, 11, 18)))
+            window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.rgb(14, 16, 20)))
             window.hideStatusBar()
             val focusListener = android.view.ViewTreeObserver.OnWindowFocusChangeListener { focused ->
                 if (focused) window.hideStatusBar()
@@ -141,7 +149,7 @@ fun PlayerScreen(
         ) { padding ->
             Column(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(LocalArtworkBackground.current, LocalArtworkBackground.current, SphereBackground)))
+                    .background(Brush.verticalGradient(listOf(LocalArtworkBackground.current, SphereBackground)))
                     .padding(padding).padding(WindowInsets.safeDrawing.asPaddingValues()).padding(horizontal = 24.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -151,12 +159,16 @@ fun PlayerScreen(
                             stringResource(if (queueOpen) R.string.close_queue else R.string.close_player),
                         )
                     }
-                    Text(
-                        stringResource(if (queueOpen) R.string.queue else R.string.now_playing),
-                        Modifier.weight(1f), textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp, color = SphereMuted,
-                    )
-                    FavoriteButton(song.id in state.favorites) { onFavorite(song) }
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            stringResource(if (queueOpen) R.string.queue else R.string.now_playing),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp, color = SphereMuted,
+                        )
+                        Text(stringResource(R.string.local_playback),
+                            style = MaterialTheme.typography.labelSmall, color = SpherePurple,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     IconButton({ onSongActions(song) }) {
                         Icon(Icons.Rounded.MoreVert, stringResource(R.string.song_actions, song.title))
                     }
@@ -185,27 +197,28 @@ fun PlayerScreen(
                                     Modifier.height(artworkHeight).fillMaxWidth().padding(vertical = 18.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
-                                    RecordArtwork(song, state.playing, Modifier.size(minOf(maxWidth, maxHeight)))
+                                    Box(Modifier.size(minOf(maxWidth, maxHeight))
+                                        .background(Brush.radialGradient(listOf(SpherePurple.copy(alpha = 0.12f), Color.Transparent)), CircleShape)
+                                        .border(1.dp, SpherePurple.copy(alpha = 0.12f), CircleShape)
+                                        .padding(8.dp)) {
+                                        RecordArtwork(song, state.playing, Modifier.fillMaxSize())
+                                    }
                                 }
-                                Text(song.title, Modifier.fillMaxWidth(), fontSize = 24.sp, fontWeight = FontWeight.Bold,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(song.artist, Modifier.padding(top = 7.dp, bottom = 14.dp), color = SphereMuted,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                val seekDescription = stringResource(R.string.seek)
-                                PlaybackSeekBar(
-                                    value = dragPosition ?: state.positionMs.toFloat().coerceIn(0f, state.durationMs.toFloat().coerceAtLeast(1f)),
-                                    onValueChange = { dragPosition = it },
-                                    onValueChangeFinished = { dragPosition?.let { onSeek(it.toLong()) }; dragPosition = null },
-                                    valueRange = 0f..state.durationMs.toFloat().coerceAtLeast(1f),
-                                    enabled = state.durationMs > 0,
-                                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekDescription },
-                                    playing = state.playing,
+                                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(song.title, style = MaterialTheme.typography.titleLarge,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(song.artist, Modifier.padding(top = 5.dp), color = SphereMuted,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    FavoriteButton(song.id in state.favorites) { onFavorite(song) }
+                                }
+                                PlayerProgress(
+                                    position = playbackPosition, durationMs = state.durationMs, playing = state.playing,
+                                    dragPosition = dragPosition, onDrag = { dragPosition = it },
+                                    onDragFinished = { dragPosition?.let { onSeek(it.toLong()) }; dragPosition = null },
                                 )
-                                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(formatTime(dragPosition?.toLong() ?: state.positionMs), color = SphereMuted,
-                                        style = MaterialTheme.typography.labelSmall)
-                                    Text(formatTime(state.durationMs), color = SphereMuted, style = MaterialTheme.typography.labelSmall)
-                                }
                                 Row(
                                     Modifier.fillMaxWidth().padding(vertical = 18.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly,
@@ -259,18 +272,18 @@ fun PlayerScreen(
                             Text(
                                 stringResource(R.string.lyrics),
                                 Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                                    .background(Color(0xFF332445)).padding(20.dp).semantics { heading() },
+                                    .background(lyricsSurface).padding(20.dp).semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                             )
                         }
                         when {
                             state.lyricsLoading -> item(key = "lyrics-loading") {
-                                Box(Modifier.fillMaxWidth().height(160.dp).background(Color(0xFF332445)),
+                                Box(Modifier.fillMaxWidth().height(160.dp).background(lyricsSurface),
                                     contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                             }
                             lyrics == null -> item(key = "lyrics-setup") {
                                 Column(
-                                    Modifier.fillMaxWidth().background(Color(0xFF332445)).padding(16.dp),
+                                    Modifier.fillMaxWidth().background(lyricsSurface).padding(16.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                 ) {
                                     EmptyState(R.string.no_lyrics, R.string.no_lyrics_body)
@@ -291,7 +304,7 @@ fun PlayerScreen(
                             else -> itemsIndexed(lyrics.lines, key = { index, _ -> "lyric-$index" }) { index, line ->
                                 Text(
                                     line.text.ifBlank { "♪" },
-                                    Modifier.fillMaxWidth().background(Color(0xFF332445))
+                                    Modifier.fillMaxWidth().background(lyricsSurface)
                                         .clickable(enabled = lyrics.synchronized) { onSeek(line.timeMs) }
                                         .padding(horizontal = 20.dp, vertical = 12.dp),
                                     fontSize = 25.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
@@ -305,5 +318,31 @@ fun PlayerScreen(
             }
         }
         if (equalizerOpen) EqualizerDialog { equalizerOpen = false }
+    }
+}
+
+@Composable
+private fun PlayerProgress(
+    position: () -> Long,
+    durationMs: Long,
+    playing: Boolean,
+    dragPosition: Float?,
+    onDrag: (Float) -> Unit,
+    onDragFinished: () -> Unit,
+) {
+    val positionMs = position()
+    val seekDescription = stringResource(R.string.seek)
+    PlaybackSeekBar(
+        value = dragPosition ?: positionMs.toFloat().coerceIn(0f, durationMs.toFloat().coerceAtLeast(1f)),
+        onValueChange = onDrag,
+        onValueChangeFinished = onDragFinished,
+        valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
+        enabled = durationMs > 0,
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = seekDescription },
+        playing = playing,
+    )
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(formatTime(dragPosition?.toLong() ?: positionMs), color = SphereMuted, style = MaterialTheme.typography.labelSmall)
+        Text(formatTime(durationMs), color = SphereMuted, style = MaterialTheme.typography.labelSmall)
     }
 }

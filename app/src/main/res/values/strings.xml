@@ -47,6 +47,18 @@
         <item quantity="one">%1$d canción · En tu dispositivo</item>
         <item quantity="other">%1$d canciones · En tu dispositivo</item>
     </plurals>
+    <plurals name="album_count">
+        <item quantity="one">%1$d álbum · En tu dispositivo</item>
+        <item quantity="other">%1$d álbumes · En tu dispositivo</item>
+    </plurals>
+    <plurals name="playlist_count">
+        <item quantity="one">%1$d playlist · Hecha por ti</item>
+        <item quantity="other">%1$d playlists · Hechas por ti</item>
+    </plurals>
+    <plurals name="playlist_tracks">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
     <string name="shuffle_all">Mezclar</string>
     <string name="your_music">Tu colección</string>
     <string name="on_repeat">Tus favoritas</string>
@@ -60,6 +72,8 @@
     <string name="empty_favorites">Guarda lo que te mueve</string>
     <string name="empty_favorites_body">Toca el corazón de una canción para encontrarla aquí.</string>
     <string name="no_results">No encontramos canciones</string>
+    <string name="no_playlist_results">No encontramos playlists</string>
+    <string name="no_playlist_results_body">Prueba con otro nombre de playlist.</string>
     <string name="no_results_body">Prueba con otro título, artista o álbum.</string>
     <string name="unknown_artist">Artista desconocido</string>
     <string name="unknown_album">Álbum desconocido</string>
@@ -71,6 +85,7 @@
     <string name="favorite_add">Agregar a favoritos</string>
     <string name="favorite_remove">Quitar de favoritos</string>
     <string name="now_playing">REPRODUCIENDO</string>
+    <string name="local_playback">Desde tu dispositivo</string>
     <string name="close_player">Cerrar reproductor</string>
     <string name="open_player">Abrir reproductor</string>
     <string name="shuffle_on">Mezcla activada</string>

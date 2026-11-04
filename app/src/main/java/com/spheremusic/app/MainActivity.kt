@@ -40,6 +40,7 @@ import com.spheremusic.app.data.CopiedLyrics
 import com.spheremusic.app.data.Song
 import com.spheremusic.app.ui.LocalArtworkBackground
 import com.spheremusic.app.ui.rememberArtworkBackground
+import com.spheremusic.app.ui.rememberLibraryState
 
 class MainActivity : ComponentActivity() {
     private val model: MusicViewModel by viewModels()
@@ -76,7 +77,9 @@ class MainActivity : ComponentActivity() {
             Manifest.permission.READ_EXTERNAL_STORAGE
         }
         setContent {
-            val state by model.state.collectAsStateWithLifecycle()
+            val playbackState = model.state.collectAsStateWithLifecycle()
+            // Keep 50 ms progress updates out of the library's composition.
+            val state by rememberLibraryState(playbackState)
             val artworkBackground = rememberArtworkBackground(state.current)
             CompositionLocalProvider(LocalArtworkBackground provides artworkBackground) {
             SphereTheme {
@@ -142,6 +145,7 @@ class MainActivity : ComponentActivity() {
                 }
                 SphereApp(
                     state = state,
+                    playbackPosition = { playbackState.value.positionMs },
                     notices = model.notices,
                     permission = permission,
                     denied = denied,
