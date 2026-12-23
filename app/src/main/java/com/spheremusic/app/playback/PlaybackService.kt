@@ -1,20 +1,43 @@
 package com.spheremusic.app.playback
 
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
 import com.spheremusic.app.MainActivity
+import com.spheremusic.app.R
+import com.spheremusic.app.data.MusicRepository
+import com.spheremusic.app.data.PlaylistStore
+import com.spheremusic.app.data.Song
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val repository by lazy { MusicRepository(this) }
+    private val playlistStore by lazy {
+        PlaylistStore(getSharedPreferences("sphere_playlists", Context.MODE_PRIVATE))
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -50,23 +73,157 @@ class PlaybackService : MediaSessionService() {
                 player.shuffleModeEnabled = shuffleModeEnabled
             }
         }
-        session = MediaSession.Builder(this, sessionPlayer)
+        session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(activity)
-            .setCallback(object : MediaSession.Callback {
-                override fun onConnect(
-                    session: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                ): MediaSession.ConnectionResult =
-                    if (controller.isTrusted || controller.packageName == packageName) {
-                        super.onConnect(session, controller)
-                    } else {
-                        MediaSession.ConnectionResult.reject()
-                    }
-            })
             .build()
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
+
+    private inner class LibraryCallback : MediaLibrarySession.Callback {
+        override fun onConnect(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): MediaSession.ConnectionResult =
+            if (controller.isTrusted || controller.packageName == packageName) {
+                MediaSession.ConnectionResult.accept(
+                    MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS,
+                    MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS,
+                )
+            } else {
+                MediaSession.ConnectionResult.reject()
+            }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            immediate(LibraryResult.ofItem(browsable(ROOT, getString(R.string.app_name)), params))
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<com.google.common.collect.ImmutableList<MediaItem>>> =
+            resultFuture {
+                val items = children(parentId)
+                val start = page.coerceAtLeast(0) * pageSize.coerceAtLeast(0)
+                LibraryResult.ofItemList(items.drop(start).take(if (pageSize > 0) pageSize else items.size), params)
+            }
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            resultFuture {
+                val item = if (mediaId == ROOT) browsable(ROOT, getString(R.string.app_name))
+                    else findSong(mediaId)?.let(::playable)
+                if (item == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                else LibraryResult.ofItem(item, null)
+            }
+
+        override fun onAddMediaItems(
+            session: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> =
+            immediate(mediaItems.mapNotNull { item ->
+                findSong(item.mediaId)?.let(::playable)
+            })
+
+        private suspend fun children(parentId: String): List<MediaItem> {
+            val songs = repository.songs()
+            return when {
+                parentId == ROOT -> listOf(
+                    browsable(SONGS, getString(R.string.library)),
+                    browsable(ALBUMS, getString(R.string.albums)),
+                    browsable(FAVORITES, getString(R.string.favorites)),
+                    browsable(PLAYLISTS, getString(R.string.playlists)),
+                )
+                parentId == SONGS -> songs.sortedBy { it.title.lowercase() }.map(::playable)
+                parentId == ALBUMS -> songs.groupBy { it.albumId }.values.map { album ->
+                    browsable("$ALBUM_PREFIX${album.first().albumId}", album.first().album, album.first())
+                }
+                parentId == FAVORITES -> {
+                    val favorites = repository.favorites()
+                    songs.filter { it.id in favorites }.map(::playable)
+                }
+                parentId == PLAYLISTS -> playlistStore.load().map {
+                    browsable("$PLAYLIST_PREFIX${it.id}", it.name)
+                }
+                parentId.startsWith(ALBUM_PREFIX) -> {
+                    val id = parentId.removePrefix(ALBUM_PREFIX).toLongOrNull()
+                    songs.filter { it.albumId == id }.map(::playable)
+                }
+                parentId.startsWith(PLAYLIST_PREFIX) -> {
+                    val id = parentId.removePrefix(PLAYLIST_PREFIX)
+                    val songIds = playlistStore.load().firstOrNull { it.id == id }?.songIds.orEmpty()
+                    songs.associateBy { it.id }.let { byId -> songIds.mapNotNull(byId::get).map(::playable) }
+                }
+                else -> emptyList()
+            }
+        }
+
+        private suspend fun findSong(mediaId: String): Song? {
+            val songId = mediaId.removePrefix(SONG_PREFIX).toLongOrNull() ?: return null
+            return repository.songs().firstOrNull { it.id == songId }
+        }
+    }
+
+    private fun browsable(id: String, title: String, song: Song? = null) =
+        MediaItem.Builder()
+            .setMediaId(id)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist(song?.artist)
+                    .setArtworkUri(song?.artworkUri)
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .build(),
+            )
+            .build()
+
+    private fun playable(song: Song) =
+        MediaItem.Builder()
+            .setMediaId(song.id.toString())
+            .setUri(song.uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(song.title)
+                    .setArtist(song.artist)
+                    .setAlbumTitle(song.album)
+                    .setArtworkUri(song.artworkUri)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build(),
+            )
+            .build()
+
+    private fun <T> resultFuture(block: suspend () -> T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        serviceScope.launch {
+            try {
+                future.set(block())
+            } catch (error: SecurityException) {
+                future.setException(error)
+            } catch (error: IOException) {
+                future.setException(error)
+            }
+        }
+        return future
+    }
+
+    private fun <T> immediate(value: T): ListenableFuture<T> {
+        val future = SettableFuture.create<T>()
+        future.set(value)
+        return future
+    }
 
     override fun onDestroy() {
         EqualizerControl.release()
@@ -75,6 +232,18 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         session = null
+        serviceScope.cancel()
         super.onDestroy()
+    }
+
+    private companion object {
+        const val ROOT = "root"
+        const val SONGS = "songs"
+        const val ALBUMS = "albums"
+        const val FAVORITES = "favorites"
+        const val PLAYLISTS = "playlists"
+        const val SONG_PREFIX = "song:"
+        const val ALBUM_PREFIX = "album:"
+        const val PLAYLIST_PREFIX = "playlist:"
     }
 }

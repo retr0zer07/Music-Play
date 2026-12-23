@@ -62,6 +62,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -105,6 +106,10 @@ fun PlayerScreen(
     playbackPosition: () -> Long = { state.positionMs },
 ) {
     val song = state.current ?: return
+    val onlineMetadata = rememberOnlineMetadata(song)
+    val visualSettings = LocalVisualSettings.current
+    val accent = visualSettings.accent.primary
+    val secondary = visualSettings.accent.secondary
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var equalizerOpen by rememberSaveable { mutableStateOf(false) }
     var dragPosition by remember(song.id) { mutableStateOf<Float?>(null) }
@@ -166,7 +171,7 @@ fun PlayerScreen(
                             style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp, color = SphereMuted,
                         )
                         Text(stringResource(R.string.local_playback),
-                            style = MaterialTheme.typography.labelSmall, color = SpherePurple,
+                            style = MaterialTheme.typography.labelSmall, color = accent,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     IconButton({ onSongActions(song) }) {
@@ -179,11 +184,11 @@ fun PlayerScreen(
                         onQueueMove, onFavorite, onSongActions,
                     )
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(song.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(onlineMetadata?.title ?: song.title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.titleMedium)
                         IconButton(onToggle) {
                             Icon(if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                stringResource(if (state.playing) R.string.pause else R.string.play), tint = SphereMint)
+                                stringResource(if (state.playing) R.string.pause else R.string.play), tint = secondary)
                         }
                         IconButton(onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.next)) }
                     }
@@ -198,17 +203,18 @@ fun PlayerScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Box(Modifier.size(minOf(maxWidth, maxHeight))
-                                        .background(Brush.radialGradient(listOf(SpherePurple.copy(alpha = 0.12f), Color.Transparent)), CircleShape)
-                                        .border(1.dp, SpherePurple.copy(alpha = 0.12f), CircleShape)
+                                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent)), CircleShape)
+                                        .border(1.dp, accent.copy(alpha = 0.12f), CircleShape)
                                         .padding(8.dp)) {
-                                        RecordArtwork(song, state.playing, Modifier.fillMaxSize())
+                                        PlayerArtwork(song, state.playing, Modifier.fillMaxSize())
                                     }
+
                                 }
                                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(song.title, style = MaterialTheme.typography.titleLarge,
+                                        Text(onlineMetadata?.title ?: song.title, style = MaterialTheme.typography.titleLarge,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(song.artist, Modifier.padding(top = 5.dp), color = SphereMuted,
+                                        Text(onlineMetadata?.artist ?: song.artist, Modifier.padding(top = 5.dp), color = SphereMuted,
                                             style = MaterialTheme.typography.bodyMedium,
                                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
@@ -226,12 +232,12 @@ fun PlayerScreen(
                                     IconButton(onShuffle) {
                                         Icon(Icons.Rounded.Shuffle,
                                             stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off),
-                                            tint = if (state.shuffle) SphereMint else SphereMuted)
+                                            tint = if (state.shuffle) secondary else SphereMuted)
                                     }
                                     IconButton(onPrevious) {
                                         Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.previous), Modifier.size(34.dp))
                                     }
-                                    IconButton(onToggle, Modifier.size(72.dp).clip(CircleShape).background(SphereMint)) {
+                                    IconButton(onToggle, Modifier.size(72.dp).clip(CircleShape).background(secondary)) {
                                         Icon(
                                             if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                             stringResource(if (state.playing) R.string.pause else R.string.play),
@@ -249,20 +255,20 @@ fun PlayerScreen(
                                     IconButton(onRepeat) {
                                         Icon(
                                             if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                            stringResource(repeatLabel), tint = if (state.repeat != Player.REPEAT_MODE_OFF) SphereMint else SphereMuted,
+                                            stringResource(repeatLabel), tint = if (state.repeat != Player.REPEAT_MODE_OFF) secondary else SphereMuted,
                                         )
                                     }
                                 }
                                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                     IconButton({ equalizerOpen = true }) {
-                                        Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer), tint = SpherePurple)
+                                        Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer), tint = accent)
                                     }
                                     TextButton({ scope.launch { list.animateScrollToItem(1) } }, Modifier.weight(1f)) {
                                         Icon(Icons.Rounded.ExpandMore, null)
                                         Text(stringResource(R.string.lyrics_scroll_hint), style = MaterialTheme.typography.labelMedium)
                                     }
                                     IconButton({ queueOpen = true }) {
-                                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.open_queue), tint = SpherePurple)
+                                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.open_queue), tint = accent)
                                     }
                                 }
                                 Spacer(Modifier.height(18.dp))
@@ -318,6 +324,25 @@ fun PlayerScreen(
             }
         }
         if (equalizerOpen) EqualizerDialog { equalizerOpen = false }
+    }
+}
+
+@Composable
+private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
+    when (LocalVisualSettings.current.coverStyle) {
+        CoverStyle.VINYL -> RecordArtwork(song, playing, modifier)
+        CoverStyle.SQUARE -> Artwork(song, modifier, RoundedCornerShape(20.dp))
+        CoverStyle.FLOATING -> Box(
+            modifier.padding(12.dp)
+                .graphicsLayer {
+                    rotationZ = -2f
+                    shadowElevation = 24.dp.toPx()
+                    shape = RoundedCornerShape(28.dp)
+                    clip = true
+                },
+        ) {
+            Artwork(song, Modifier.fillMaxSize(), RoundedCornerShape(28.dp))
+        }
     }
 }
 

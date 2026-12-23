@@ -66,6 +66,7 @@ private fun playbackPhase(playing: Boolean, identity: Long, periodMs: Float): St
 
 @Composable
 fun PlaybackEqualizer(playing: Boolean, song: Song, modifier: Modifier = Modifier) {
+    val settings = LocalVisualSettings.current
     val phase = playbackPhase(playing, song.id, 1_100f)
     val description = stringResource(if (playing) R.string.song_playing else R.string.song_paused, song.title)
     Canvas(modifier.semantics {
@@ -79,7 +80,7 @@ fun PlaybackEqualizer(playing: Boolean, song: Song, modifier: Modifier = Modifie
             } else 0.22f + bar % 2 * 0.12f
             val height = size.height * fraction
             drawRoundRect(
-                if (playing) SphereMint else SpherePurple,
+                if (playing) settings.accent.secondary else settings.accent.primary,
                 Offset(bar * barWidth * 2, size.height - height),
                 Size(barWidth, height), CornerRadius(barWidth / 2),
             )
@@ -89,7 +90,8 @@ fun PlaybackEqualizer(playing: Boolean, song: Song, modifier: Modifier = Modifie
 
 @Composable
 fun RecordArtwork(song: Song, playing: Boolean, modifier: Modifier = Modifier) {
-    val phase = playbackPhase(playing, song.id, 12_000f)
+    val settings = LocalVisualSettings.current
+    val phase = playbackPhase(playing && settings.motion, song.id, 12_000f)
     val description = stringResource(R.string.record_description, song.title)
     val status = stringResource(if (playing) R.string.record_spinning else R.string.record_paused)
     Box(
@@ -114,7 +116,7 @@ fun RecordArtwork(song: Song, playing: Boolean, modifier: Modifier = Modifier) {
                 drawArc(Color.White.copy(alpha = 0.2f), -65f, 52f, false,
                     Offset(radius * 0.08f, radius * 0.08f), Size(radius * 1.84f, radius * 1.84f),
                     style = Stroke(radius * 0.035f))
-                drawCircle(SpherePurple.copy(alpha = 0.55f), radius * 0.97f, style = Stroke(1.dp.toPx()))
+                drawCircle(settings.accent.primary.copy(alpha = 0.55f), radius * 0.97f, style = Stroke(1.dp.toPx()))
             }
             Artwork(song, Modifier.fillMaxSize(0.64f).clip(CircleShape))
             Box(Modifier.fillMaxSize(0.09f).clip(CircleShape).background(SphereBackground))

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
@@ -107,6 +108,8 @@ internal fun rememberLibraryState(playbackState: State<MusicState>): State<Music
 
 @Composable
 fun SphereApp(
+    visualSettings: VisualSettings = VisualSettings(),
+    onVisualSettings: (VisualSettings) -> Unit = {},
     state: MusicState,
     notices: Flow<Int>,
     permission: Boolean,
@@ -146,6 +149,8 @@ fun SphereApp(
     onShareSongs: (List<Song>) -> Unit = {},
     playbackPosition: () -> Long = { state.positionMs },
 ) {
+    val accent = visualSettings.accent.primary
+    val secondary = visualSettings.accent.secondary
     var section by rememberSaveable { mutableStateOf(0) }
     var search by rememberSaveable { mutableStateOf("") }
     var selectedAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -164,6 +169,7 @@ fun SphereApp(
     var batchPicker by remember { mutableStateOf(false) }
     var batchCreate by remember { mutableStateOf(false) }
     var batchDelete by remember { mutableStateOf(false) }
+    var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     fun selectSong(song: Song) {
         selectedIds = if (song.id in selectedIds) selectedIds.filterNot { it == song.id }.toLongArray() else selectedIds + song.id
     }
@@ -223,9 +229,9 @@ fun SphereApp(
                                 icon = { Icon(icons[index], null) },
                                 label = { Text(stringResource(label), fontSize = 11.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = SpherePurple,
+                                    selectedIconColor = accent,
                                     selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    indicatorColor = SpherePurple.copy(alpha = 0.12f),
+                                    indicatorColor = accent.copy(alpha = 0.12f),
                                     unselectedIconColor = SphereMuted,
                                     unselectedTextColor = SphereMuted,
                                 ),
@@ -238,7 +244,15 @@ fun SphereApp(
     ) { padding ->
         Column(
             Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(LocalArtworkBackground.current, SphereBackground)))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            LocalArtworkBackground.current.copy(alpha = visualSettings.atmosphere),
+                            visualSettings.accent.primary.copy(alpha = visualSettings.atmosphere * 0.08f),
+                            SphereBackground,
+                        ),
+                    ),
+                )
                 .padding(padding).padding(horizontal = 16.dp),
         ) {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +263,14 @@ fun SphereApp(
                     Text(stringResource(R.string.tagline), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 if (permission) IconButton(onLyricsFolder) {
-                    Icon(Icons.Rounded.FolderOpen, stringResource(R.string.lyrics_folder), tint = SpherePurple)
+                    Icon(Icons.Rounded.FolderOpen, stringResource(R.string.lyrics_folder), tint = accent)
+                }
+                IconButton({ appearanceOpen = true }) {
+                    Icon(
+                        Icons.Rounded.Palette,
+                        stringResource(R.string.appearance),
+                        tint = visualSettings.accent.primary,
+                    )
                 }
                 if (permission) IconButton(onRefresh, enabled = !state.loading) {
                     Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = SphereMuted)
@@ -274,8 +295,8 @@ fun SphereApp(
                         unfocusedContainerColor = SphereSurface,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor = SpherePurple,
-                        focusedLeadingIconColor = SpherePurple,
+                        cursorColor = accent,
+                        focusedLeadingIconColor = accent,
                         unfocusedLeadingIconColor = SphereMuted,
                     ),
                     placeholder = { Text(stringResource(R.string.search), style = MaterialTheme.typography.bodySmall) },
@@ -338,7 +359,7 @@ fun SphereApp(
                         onClick = { filtered.randomOrNull()?.let { onPlay(filtered, it, true); playerOpen = true } },
                         enabled = state.ready && filtered.isNotEmpty(),
                         modifier = Modifier.padding(horizontal = 6.dp).clip(CircleShape)
-                            .background(if (state.ready && filtered.isNotEmpty()) SphereMint else SphereSurface),
+                            .background(if (state.ready && filtered.isNotEmpty()) secondary else SphereSurface),
                     ) {
                         Icon(Icons.Rounded.Shuffle, stringResource(R.string.shuffle_all),
                             tint = if (state.ready && filtered.isNotEmpty()) SphereBackground else SphereMuted)
@@ -354,7 +375,7 @@ fun SphereApp(
                                     text = { Text(stringResource(if (order == SongOrder.RECENT) R.string.sort_recent else R.string.sort_title)) },
                                     onClick = { onSongOrder(order); sortOpen = false },
                                     trailingIcon = {
-                                        if (order == state.songOrder) Text("✓", color = SpherePurple)
+                                        if (order == state.songOrder) Text("✓", color = accent)
                                     },
                                 )
                             }
@@ -517,6 +538,9 @@ fun SphereApp(
         }) { Text(stringResource(R.string.delete)) } },
         dismissButton = { TextButton({ batchDelete = false }) { Text(stringResource(R.string.cancel)) } },
     )
+    if (appearanceOpen) {
+        AppearanceDialog(visualSettings, onVisualSettings) { appearanceOpen = false }
+    }
 }
 
 @Composable
@@ -526,7 +550,7 @@ fun EmptyState(title: Int, body: Int?, modifier: Modifier = Modifier, action: @C
         verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Rounded.MusicNote, null, Modifier.size(60.dp), tint = SpherePurple)
+        Icon(Icons.Rounded.MusicNote, null, Modifier.size(60.dp), tint = MaterialTheme.colorScheme.primary)
         Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (body != null) Text(stringResource(body), color = SphereMuted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         action()
@@ -535,10 +559,12 @@ fun EmptyState(title: Int, body: Int?, modifier: Modifier = Modifier, action: @C
 
 @Composable
 private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, duration: Long, onOpen: () -> Unit, onToggle: () -> Unit, onNext: () -> Unit) {
+    val settings = LocalVisualSettings.current
+    val accent = settings.accent.primary
     val openDescription = stringResource(R.string.open_player)
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            .border(1.dp, SpherePurple.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
+            .border(1.dp, accent.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(Brush.horizontalGradient(listOf(SphereElevated, SphereSurface)))
             .clickable(onClickLabel = openDescription, onClick = onOpen)
@@ -550,16 +576,16 @@ private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, durat
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = SphereMuted, style = MaterialTheme.typography.bodySmall)
             }
-            IconButton(onToggle, Modifier.clip(CircleShape).background(SphereMint)) {
+            IconButton(onToggle, Modifier.clip(CircleShape).background(settings.accent.secondary)) {
                 Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play), tint = SphereBackground)
             }
             IconButton(onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.next)) }
         }
         Canvas(Modifier.fillMaxWidth().height(2.dp)) {
-            drawRect(SpherePurple.copy(alpha = 0.15f))
+            drawRect(accent.copy(alpha = 0.15f))
             val fraction = if (duration > 0) (position().toFloat() / duration).coerceIn(0f, 1f) else 0f
-            drawRect(SpherePurple, size = Size(size.width * fraction, size.height))
+            drawRect(accent, size = Size(size.width * fraction, size.height))
         }
     }
 }

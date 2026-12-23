@@ -8,6 +8,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +21,8 @@ val SphereElevated = Color(0xFF252932)
 val SpherePurple = Color(0xFFC5B3FF)
 val SphereMint = Color(0xFFD6F5BC)
 val SphereMuted = Color(0xFFADB2C0)
+
+val LocalVisualSettings = staticCompositionLocalOf { VisualSettings() }
 
 private val SphereTypography = Typography(
     headlineLarge = TextStyle(fontWeight = FontWeight.Bold, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-1).sp),
@@ -34,12 +37,14 @@ private val SphereTypography = Typography(
 )
 
 @Composable
-fun SphereTheme(content: @Composable () -> Unit) {
+fun SphereTheme(settings: VisualSettings = VisualSettings(), content: @Composable () -> Unit) {
+    val accent = settings.accent.primary
+    val secondary = settings.accent.secondary
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = SpherePurple,
+            primary = accent,
             onPrimary = Color(0xFF22143C),
-            secondary = SphereMint,
+            secondary = secondary,
             background = SphereBackground,
             surface = SphereSurface,
             surfaceVariant = SphereElevated,
@@ -52,10 +57,14 @@ fun SphereTheme(content: @Composable () -> Unit) {
         typography = SphereTypography,
         shapes = Shapes(
             small = RoundedCornerShape(10.dp),
-            medium = RoundedCornerShape(16.dp),
-            large = RoundedCornerShape(24.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(28.dp),
         ),
     ) {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface, content = content)
+        CompositionLocalProvider(
+            LocalContentColor provides MaterialTheme.colorScheme.onSurface,
+            LocalVisualSettings provides settings,
+            content = content,
+        )
     }
 }

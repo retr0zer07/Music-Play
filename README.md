@@ -8,6 +8,13 @@ cuando el archivo no tiene una portada disponible.
 
 ## Qué incluye esta versión
 
+- Apariencia personalizable: cuatro paletas de color, estilos Vinilo/Portada/Flotante,
+  intensidad del fondo dinámico y movimiento opcional. Las preferencias se guardan
+  localmente en el teléfono.
+- Portadas y metadatos opcionales de MusicBrainz/Cover Art Archive cuando no hay
+  portada local. El audio no se sube ni se modifica.
+- Integración con Android Auto: catálogo por canciones, álbumes, favoritos y
+  playlists, con reproducción mediante el mismo MediaSession de la app.
 - Interfaz refinada: superficies grafito, tipografía jerarquizada, buscador sin
   bordes recargados y navegación con acentos violeta. Mantiene el inicio directo
   a la biblioteca, sin recomendaciones ficticias ni contenido online.
@@ -78,7 +85,8 @@ cuando el archivo no tiene una portada disponible.
 - **Buscar letra** abre Google en tu navegador con `lyric + título + artista`.
   Copia el texto que quieras y vuelve a Sphere Music para revisarlo, editarlo
   y guardarlo como letra de la canción buscada.
-- Sin anuncios, cuentas, servidores ni permiso de Internet.
+- Sin anuncios, cuentas ni servidores propios. El acceso a Internet es opcional
+  y solo se usa para LRCLIB o MusicBrainz/Cover Art Archive cuando lo activas.
 
 ## Descargar e instalar en Android
 

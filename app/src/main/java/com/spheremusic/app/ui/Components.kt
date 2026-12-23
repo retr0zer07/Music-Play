@@ -31,6 +31,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -52,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.spheremusic.app.R
 import com.spheremusic.app.data.Song
+import com.spheremusic.app.data.OnlineMetadata
+import com.spheremusic.app.data.OnlineMetadataClient
+import java.io.IOException
 import java.util.Locale
 
 private val artworkPalettes = listOf(
@@ -71,13 +76,21 @@ fun formatTime(milliseconds: Long): String {
 }
 
 @Composable
-fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp)) {
+fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape? = null) {
+    val artworkShape = shape ?: RoundedCornerShape(
+        if (LocalVisualSettings.current.coverStyle == CoverStyle.SQUARE) 4.dp else 14.dp,
+    )
     val palette = artworkPalettes[Math.floorMod(song?.albumId ?: 0L, artworkPalettes.size.toLong()).toInt()]
     val brush = remember(palette) { Brush.linearGradient(palette) }
     var failed by remember(song?.artworkUri) { mutableStateOf(false) }
     var loaded by remember(song?.artworkUri) { mutableStateOf(false) }
+    val online = rememberOnlineMetadata(
+        song,
+        LocalVisualSettings.current.onlineMetadata && failed,
+    )
+    val artworkUri = if (failed) online?.artworkUri else song?.artworkUri
     val description = stringResource(R.string.cover_description, song?.album.orEmpty())
-    Box(modifier.semantics { contentDescription = description }.clip(shape)
+    Box(modifier.semantics { contentDescription = description }.clip(artworkShape)
         .background(brush), contentAlignment = Alignment.Center) {
         if (!loaded) {
             Canvas(Modifier.fillMaxSize()) {
@@ -96,9 +109,9 @@ fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape = RoundedCo
             }
             Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.34f), tint = Color.White.copy(alpha = 0.8f))
         }
-        if (song?.artworkUri != null && !failed) {
+        if (artworkUri != null) {
             AsyncImage(
-                model = song.artworkUri,
+                model = artworkUri,
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
@@ -111,15 +124,40 @@ fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape = RoundedCo
             )
         }
     }
+
+    @Composable
+    internal fun rememberOnlineMetadata(
+        song: Song?,
+        enabled: Boolean = LocalVisualSettings.current.onlineMetadata,
+    ): OnlineMetadata? {
+        val context = LocalContext.current
+        val metadata by produceState<OnlineMetadata?>(null, song?.id, enabled) {
+            if (song == null || !enabled) return@produceState
+            value = try {
+                OnlineMetadataClient.lookup(context, song)
+            } catch (error: IOException) {
+                Log.w("SphereMusic", "Online metadata unavailable", error)
+                null
+            } catch (error: IllegalArgumentException) {
+                Log.w("SphereMusic", "Invalid online metadata response", error)
+                null
+            } catch (error: IllegalStateException) {
+                Log.w("SphereMusic", "Unexpected online metadata response", error)
+                null
+            }
+        }
+        return metadata
+    }
 }
 
 @Composable
 fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
+    val accent = LocalVisualSettings.current.accent.primary
     IconButton(onClick) {
         Icon(
             if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             stringResource(if (favorite) R.string.favorite_remove else R.string.favorite_add),
-            tint = if (favorite) SpherePurple else SphereMuted,
+            tint = if (favorite) accent else SphereMuted,
         )
     }
 }
@@ -131,10 +169,11 @@ fun SongRow(
     onFavorite: () -> Unit, onMore: (() -> Unit)? = null, playing: Boolean = false,
     batchSelected: Boolean? = null, onLongPress: (() -> Unit)? = null,
 ) {
+    val accent = LocalVisualSettings.current.accent.primary
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (batchSelected == true || selected) SpherePurple.copy(alpha = 0.10f) else Color.Transparent)
-            .border(1.dp, if (batchSelected == true) SpherePurple.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(12.dp))
+            .background(if (batchSelected == true || selected) accent.copy(alpha = 0.10f) else Color.Transparent)
+            .border(1.dp, if (batchSelected == true) accent.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }
             .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
@@ -153,7 +192,7 @@ fun SongRow(
             Text(
                 song.title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold, color = if (selected) SpherePurple else MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold, color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
             )
             Text(song.artist, color = SphereMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

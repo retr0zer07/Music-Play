@@ -19,6 +19,8 @@ import kotlin.coroutines.coroutineContext
 
 class MusicRepository(private val context: Context) {
     private val preferences = context.getSharedPreferences("sphere_music", Context.MODE_PRIVATE)
+    private val appearance = context.getSharedPreferences("sphere_appearance", Context.MODE_PRIVATE)
+    private val lrclib = LrclibClient(context)
     private val lyricsLock = Mutex()
     private var lyricsIndex: Map<String, List<Uri>>? = null
 
@@ -167,7 +169,8 @@ class MusicRepository(private val context: Context) {
                 ?: throw IllegalArgumentException("Matched LRC contains no lyrics")
             val stream = context.contentResolver.openInputStream(song.uri)
                 ?: throw IOException("Cannot open audio")
-            stream.use { EmbeddedLyrics.read(it)?.let(LyricsParser::parse) }
+            val embedded = stream.use { EmbeddedLyrics.read(it)?.let(LyricsParser::parse) }
+            embedded ?: if (appearance.getBoolean("lrclib_lyrics", false)) lrclib.lyrics(song) else null
         }
     }
 

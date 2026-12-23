@@ -147,4 +147,18 @@
     </plurals>
     <string name="seek">Posición de reproducción</string>
     <string name="volume">El volumen se ajusta con los botones del teléfono</string>
+    <string name="appearance">Apariencia</string>
+    <string name="appearance_color">Color principal</string>
+    <string name="appearance_player">Estilo del reproductor</string>
+    <string name="appearance_vinyl">Vinilo</string>
+    <string name="appearance_square">Portada</string>
+    <string name="appearance_floating">Flotante</string>
+    <string name="appearance_atmosphere">Intensidad del ambiente</string>
+    <string name="appearance_motion">Movimiento de portada</string>
+    <string name="appearance_motion_help">Anima el vinilo durante la reproducción.</string>
+    <string name="done">Listo</string>
+    <string name="lrclib_lyrics">Letras online con LRCLIB</string>
+    <string name="lrclib_lyrics_help">Si no hay letras locales, la siguiente canción puede buscar título y artista en LRCLIB. Los resultados se guardan temporalmente en el teléfono.</string>
+    <string name="online_metadata">Portadas y metadatos online</string>
+    <string name="online_metadata_help">Si falta una portada, consulta MusicBrainz y Cover Art Archive. No se modifican tus archivos de audio.</string>
 </resources>

@@ -41,6 +41,7 @@ import com.spheremusic.app.data.Song
 import com.spheremusic.app.ui.LocalArtworkBackground
 import com.spheremusic.app.ui.rememberArtworkBackground
 import com.spheremusic.app.ui.rememberLibraryState
+import com.spheremusic.app.ui.rememberVisualSettings
 
 class MainActivity : ComponentActivity() {
     private val model: MusicViewModel by viewModels()
@@ -81,8 +82,9 @@ class MainActivity : ComponentActivity() {
             // Keep 50 ms progress updates out of the library's composition.
             val state by rememberLibraryState(playbackState)
             val artworkBackground = rememberArtworkBackground(state.current)
+            val visualSettings = rememberVisualSettings()
             CompositionLocalProvider(LocalArtworkBackground provides artworkBackground) {
-            SphereTheme {
+            SphereTheme(visualSettings.value) {
                 var permission by remember { mutableStateOf(hasPermission(audioPermission)) }
                 var denied by rememberSaveable { mutableStateOf(false) }
                 var pendingLyricsSongId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -144,6 +146,8 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 SphereApp(
+                    visualSettings = visualSettings.value,
+                    onVisualSettings = visualSettings::update,
                     state = state,
                     playbackPosition = { playbackState.value.positionMs },
                     notices = model.notices,
