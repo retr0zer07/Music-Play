@@ -29,9 +29,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -133,12 +133,13 @@ internal fun rememberOnlineMetadata(
     enabled: Boolean = LocalVisualSettings.current.onlineMetadata,
 ): OnlineMetadata? {
     val context = LocalContext.current
-    val metadata by produceState<OnlineMetadata?>(null, song?.id, enabled) {
+    var metadata by remember(song?.id, enabled) { mutableStateOf<OnlineMetadata?>(null) }
+    LaunchedEffect(song?.id, enabled) {
         if (song == null || !enabled) {
-            value = null
-            return@produceState
+            metadata = null
+            return@LaunchedEffect
         }
-        value = try {
+        metadata = try {
             OnlineMetadataClient.lookup(context, song)
         } catch (error: IOException) {
             Log.w("SphereMusic", "Online metadata unavailable", error)
