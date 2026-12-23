@@ -148,7 +148,7 @@ internal fun PremiumPlayerStage(
 }
 
 @Composable
-private fun AudioWaveform(playing: Boolean, visual: VisualSettings, modifier: Modifier) {
+internal fun AudioWaveform(playing: Boolean, visual: VisualSettings, modifier: Modifier) {
     Canvas(modifier) {
         val center = size.height / 2
         val count = 34
