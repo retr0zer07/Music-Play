@@ -16,7 +16,11 @@ object OnlineTrackJson {
     }
 
     private fun parseTrack(json: String): OnlineTrack? {
-        val id = extractJsonString(json, "trackId") ?: extractJsonString(json, "collectionId") ?: return null
+        val id = extractJsonString(json, "trackId")
+            ?: extractJsonNumber(json, "trackId")
+            ?: extractJsonString(json, "collectionId")
+            ?: extractJsonNumber(json, "collectionId")
+            ?: return null
         val preview = extractJsonString(json, "previewUrl")
         val title = extractJsonString(json, "trackName") ?: return null
         val artist = extractJsonString(json, "artistName") ?: return null
@@ -30,6 +34,12 @@ object OnlineTrackJson {
             previewUrl = preview,
         )
     }
+
+    private fun extractJsonNumber(json: String, key: String): String? =
+        Regex("\"${Regex.escape(key)}\"\\s*:\\s*(-?\\d+(?:\\.\\d+)?)")
+            .find(json)
+            ?.groupValues
+            ?.getOrNull(1)
 
     private fun firstArray(json: String, key: String): String? {
         val start = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\[").find(json)?.range?.last()?.plus(1) ?: return null
