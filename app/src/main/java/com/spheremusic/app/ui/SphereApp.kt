@@ -59,6 +59,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -213,8 +215,6 @@ fun SphereApp(
         val availableIds = collection.map { it.id }.toSet()
         selectedIds = selectedIds.filter { it in availableIds }.toLongArray()
     }
-    val dashboardOpen = permission && section == 0 && search.isBlank() && selectedIds.isEmpty() &&
-        selectedAlbum == null && selectedPlaylist == null
     Scaffold(
         containerColor = LocalArtworkBackground.current,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -225,49 +225,17 @@ fun SphereApp(
                     state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
-                    NavigationBar(containerColor = SphereBackground, tonalElevation = 0.dp) {
-                        val labels = listOf(R.string.library, R.string.albums, R.string.favorites, R.string.playlists)
-                        val icons = listOf(Icons.Rounded.LibraryMusic, Icons.Rounded.Album, Icons.Rounded.FavoriteBorder, Icons.Rounded.PlaylistPlay)
-                        labels.forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                selected = section == index,
-                                onClick = { section = index; selectedAlbum = null; selectedPlaylist = null; search = ""; selectedIds = longArrayOf() },
-                                icon = { Icon(icons[index], null) },
-                                label = { Text(stringResource(label), fontSize = 11.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = accent,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    indicatorColor = accent.copy(alpha = 0.12f),
-                                    unselectedIconColor = SphereMuted,
-                                    unselectedTextColor = SphereMuted,
-                                ),
-                            )
-                        }
-                    }
                 }
             }
         },
     ) { padding ->
         Column(
             Modifier.fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            LocalArtworkBackground.current.copy(alpha = visualSettings.atmosphere),
-                            visualSettings.accent.primary.copy(alpha = visualSettings.atmosphere * 0.08f),
-                            visualSettings.accent.background,
-                        ),
-                    ),
-                )
+                .background(visualSettings.accent.background)
                 .padding(padding).padding(horizontal = 16.dp),
         ) {
-            if (!dashboardOpen) Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.sphere_logo), null, Modifier.size(38.dp), tint = Color.Unspecified)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.app_name), fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp)
-                    Text(stringResource(R.string.tagline), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
-                }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 if (permission) IconButton(onLyricsFolder) {
                     Icon(Icons.Rounded.FolderOpen, stringResource(R.string.lyrics_folder), tint = accent)
                 }
@@ -292,25 +260,6 @@ fun SphereApp(
                         Text(stringResource(if (denied) R.string.open_settings else R.string.grant_permission))
                     }
                 }
-            } else if (dashboardOpen) {
-                PremiumDashboard(
-                    songs = state.songs,
-                    favorites = state.favorites,
-                    playlists = state.playlists,
-                    current = state.current,
-                    search = search,
-                    onSearch = { search = it },
-                    onAppearance = { appearanceOpen = true },
-                    onPlay = { song ->
-                        if (state.ready) {
-                            onPlay(state.songs, song, false)
-                            playerOpen = true
-                        }
-                    },
-                    onFavoriteLibrary = { section = 2 },
-                    onPlaylistLibrary = { section = 3 },
-                    onPlaylist = { selectedPlaylist = it.id; section = 3 },
-                )
             } else {
                 TextField(
                     value = search, onValueChange = { search = it },
@@ -330,7 +279,35 @@ fun SphereApp(
                         if (search.isNotEmpty()) IconButton({ search = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear_search)) }
                     },
                 )
-                Spacer(Modifier.height(16.dp))
+                TabRow(
+                    selectedTabIndex = section,
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    indicator = {},
+                    divider = {},
+                ) {
+                    listOf(R.string.songs, R.string.albums, R.string.favorites, R.string.playlists).forEachIndexed { index, label ->
+                        Tab(
+                            selected = section == index,
+                            onClick = {
+                                section = index
+                                selectedAlbum = null
+                                selectedPlaylist = null
+                                selectedIds = longArrayOf()
+                            },
+                            selectedContentColor = accent,
+                            unselectedContentColor = SphereMuted,
+                            text = {
+                                Text(
+                                    stringResource(label),
+                                    fontWeight = if (section == index) FontWeight.Bold else FontWeight.Normal,
+                                    maxLines = 1,
+                                )
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 if (selectedIds.isNotEmpty()) Column {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ selectedIds = longArrayOf() }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
@@ -472,26 +449,6 @@ fun SphereApp(
                         }
                     }
                     else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 18.dp)) {
-                        if (section == 0 && search.isBlank() && selectedIds.isEmpty() && state.songs.isNotEmpty()) {
-                            item(key = "library-showcase") {
-                                LibraryShowcase(
-                                    song = state.current ?: state.songs.first(),
-                                    continuing = state.current != null,
-                                    songCount = state.songs.size,
-                                    favoriteCount = state.favorites.size,
-                                    playlistCount = state.playlists.size,
-                                    onPlay = { song ->
-                                        if (state.ready) {
-                                            onPlay(state.songs, song, false)
-                                            playerOpen = true
-                                        }
-                                    },
-                                    onFavorites = { section = 2 },
-                                    onPlaylists = { section = 3 },
-                                )
-                                Spacer(Modifier.height(18.dp))
-                            }
-                        }
                         items(filtered, key = { it.id }) { song ->
                             SongRow(
                                 song, song.id in state.favorites, song.id == state.current?.id,
@@ -745,10 +702,9 @@ private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, durat
     val openDescription = stringResource(R.string.open_player)
     val shape = settings.surfaceShape(18)
     Column(
-        Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            .border(1.dp, accent.copy(alpha = 0.15f), shape)
+        Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(shape)
-            .background(Brush.horizontalGradient(listOf(SphereElevated, SphereSurface)))
+            .background(SphereSurface)
             .clickable(onClickLabel = openDescription, onClick = onOpen)
             .semantics { contentDescription = openDescription },
     ) {
@@ -764,7 +720,7 @@ private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, durat
             }
             IconButton(onNext) { Icon(Icons.Rounded.SkipNext, stringResource(R.string.next)) }
         }
-        Canvas(Modifier.fillMaxWidth().height(2.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(3.dp)) {
             drawRect(accent.copy(alpha = 0.15f))
             val fraction = if (duration > 0) (position().toFloat() / duration).coerceIn(0f, 1f) else 0f
             drawRect(accent, size = Size(size.width * fraction, size.height))

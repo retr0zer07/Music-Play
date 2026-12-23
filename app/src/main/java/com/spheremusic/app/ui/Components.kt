@@ -181,18 +181,13 @@ fun SongRow(
     Row(
         Modifier.fillMaxWidth()
             .background(if (batchSelected == true || selected) accent.copy(alpha = 0.14f) else Color.Transparent)
-            .border(
-                width = 1.dp,
-                color = if (batchSelected == true) accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
-                shape = LocalVisualSettings.current.surfaceShape(12, true),
-            )
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }
-            .padding(start = 8.dp, top = 9.dp, bottom = 9.dp, end = 2.dp),
+            .padding(start = 4.dp, top = 7.dp, bottom = 7.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
-            Artwork(song, Modifier.fillMaxSize(), LocalVisualSettings.current.surfaceShape(8, true))
+            Artwork(song, Modifier.fillMaxSize(), RoundedCornerShape(8.dp))
             if (batchSelected != null) Checkbox(
                 batchSelected, null,
                 Modifier.align(Alignment.BottomEnd).size(24.dp)

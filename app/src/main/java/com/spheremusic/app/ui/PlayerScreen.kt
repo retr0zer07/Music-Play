@@ -158,7 +158,7 @@ fun PlayerScreen(
         ) { padding ->
             Column(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(LocalArtworkBackground.current, SphereBackground)))
+                    .background(visualSettings.accent.background)
                     .padding(padding).padding(WindowInsets.safeDrawing.asPaddingValues()).padding(horizontal = 24.dp),
             ) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -200,7 +200,7 @@ fun PlayerScreen(
                     val viewportHeight = maxHeight
                     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
                         item(key = "cover") {
-                            PremiumPlayerStage(
+                            SamsungPlayerStage(
                                 state = state,
                                 song = song,
                                 title = onlineMetadata?.title ?: song.title,
