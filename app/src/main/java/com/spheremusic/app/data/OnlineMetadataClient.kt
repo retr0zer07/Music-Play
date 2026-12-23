@@ -15,7 +15,7 @@ data class OnlineMetadata(
     val title: String,
     val artist: String,
     val album: String,
-    val artworkUri: Uri?,
+    val artworkUri: String?,
 )
 
 object OnlineMetadataClient {
@@ -91,7 +91,7 @@ object OnlineMetadataClient {
             fields[0],
             fields[1],
             fields[2],
-            fields[3].takeIf(String::isNotBlank)?.let(Uri::parse),
+            fields[3].takeIf(String::isNotBlank),
         )
     }
 
@@ -107,7 +107,7 @@ internal fun parseMusicBrainzMetadata(json: String): OnlineMetadata? {
         title = extractJsonString(firstRecording, "title") ?: return null,
         artist = firstArtist(firstRecording) ?: return null,
         album = release?.let { extractJsonString(it, "title") }.orEmpty(),
-        artworkUri = releaseId?.let { Uri.parse("https://coverartarchive.org/release/$it/front-500") },
+        artworkUri = releaseId?.let { "https://coverartarchive.org/release/$it/front-500" },
     )
 }
 
