@@ -16,6 +16,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
 import com.spheremusic.app.MainActivity
@@ -123,7 +124,7 @@ class PlaybackService : MediaLibraryService() {
             resultFuture {
                 val item = if (mediaId == ROOT) browsable(ROOT, getString(R.string.app_name))
                     else findSong(mediaId)?.let(::playable)
-                if (item == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                if (item == null) LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
                 else LibraryResult.ofItem(item, null)
             }
 

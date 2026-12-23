@@ -134,7 +134,10 @@ internal fun rememberOnlineMetadata(
 ): OnlineMetadata? {
     val context = LocalContext.current
     val metadata by produceState<OnlineMetadata?>(null, song?.id, enabled) {
-        if (song == null || !enabled) return@produceState
+        if (song == null || !enabled) {
+            value = null
+            return@produceState
+        }
         value = try {
             OnlineMetadataClient.lookup(context, song)
         } catch (error: IOException) {
