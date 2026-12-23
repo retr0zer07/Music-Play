@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -56,9 +57,9 @@ fun SphereTheme(settings: VisualSettings = VisualSettings(), content: @Composabl
         ),
         typography = SphereTypography,
         shapes = Shapes(
-            small = settings.surfaceShape(8, true),
-            medium = settings.surfaceShape(16, true),
-            large = settings.surfaceShape(24, true),
+            small = if (settings.surfaceStyle == SurfaceStyle.SOFT) RoundedCornerShape(8.dp) else CutCornerShape(4.dp),
+            medium = if (settings.surfaceStyle == SurfaceStyle.SOFT) RoundedCornerShape(16.dp) else CutCornerShape(8.dp),
+            large = if (settings.surfaceStyle == SurfaceStyle.SOFT) RoundedCornerShape(24.dp) else CutCornerShape(12.dp),
         ),
     ) {
         CompositionLocalProvider(

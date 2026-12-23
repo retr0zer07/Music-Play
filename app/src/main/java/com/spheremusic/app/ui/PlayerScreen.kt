@@ -343,16 +343,18 @@ fun PlayerScreen(
 
 @Composable
 private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
-    when (LocalVisualSettings.current.coverStyle) {
+    val visualSettings = LocalVisualSettings.current
+    val squareShape = visualSettings.surfaceShape(24, true)
+    when (visualSettings.coverStyle) {
         CoverStyle.VINYL -> RecordArtwork(song, playing, modifier)
         CoverStyle.SQUARE -> Artwork(
             song,
             modifier.padding(10.dp).graphicsLayer {
                 shadowElevation = 22.dp.toPx()
-                shape = LocalVisualSettings.current.surfaceShape(24, true)
+                shape = squareShape
                 clip = true
             },
-            LocalVisualSettings.current.surfaceShape(24, true),
+            squareShape,
         )
         CoverStyle.FLOATING -> Box(
             modifier.padding(16.dp)
