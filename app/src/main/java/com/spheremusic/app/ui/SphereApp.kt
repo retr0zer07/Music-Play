@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -80,9 +81,11 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -307,24 +310,6 @@ fun SphereApp(
                     },
                 )
                 Spacer(Modifier.height(16.dp))
-                if (section == 0 && search.isBlank() && selectedIds.isEmpty() && state.songs.isNotEmpty()) {
-                    LibraryShowcase(
-                        song = state.current ?: state.songs.first(),
-                        continuing = state.current != null,
-                        songCount = state.songs.size,
-                        favoriteCount = state.favorites.size,
-                        playlistCount = state.playlists.size,
-                        onPlay = { song ->
-                            if (state.ready) {
-                                onPlay(state.songs, song, false)
-                                playerOpen = true
-                            }
-                        },
-                        onFavorites = { section = 2 },
-                        onPlaylists = { section = 3 },
-                    )
-                    Spacer(Modifier.height(18.dp))
-                }
                 if (selectedIds.isNotEmpty()) Column {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ selectedIds = longArrayOf() }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
@@ -465,8 +450,27 @@ fun SphereApp(
                             }
                         }
                     }
-                    else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    else -> LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 18.dp)) {
+                        if (section == 0 && search.isBlank() && selectedIds.isEmpty() && state.songs.isNotEmpty()) {
+                            item(key = "library-showcase") {
+                                LibraryShowcase(
+                                    song = state.current ?: state.songs.first(),
+                                    continuing = state.current != null,
+                                    songCount = state.songs.size,
+                                    favoriteCount = state.favorites.size,
+                                    playlistCount = state.playlists.size,
+                                    onPlay = { song ->
+                                        if (state.ready) {
+                                            onPlay(state.songs, song, false)
+                                            playerOpen = true
+                                        }
+                                    },
+                                    onFavorites = { section = 2 },
+                                    onPlaylists = { section = 3 },
+                                )
+                                Spacer(Modifier.height(18.dp))
+                            }
+                        }
                         items(filtered, key = { it.id }) { song ->
                             SongRow(
                                 song, song.id in state.favorites, song.id == state.current?.id,
@@ -588,33 +592,45 @@ private fun LibraryShowcase(
     onPlaylists: () -> Unit,
 ) {
     val settings = LocalVisualSettings.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(28.dp))
+            Modifier.fillMaxWidth().height(170.dp).clip(shape)
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            settings.accent.primary.copy(alpha = 0.42f),
-                            settings.accent.secondary.copy(alpha = 0.10f),
-                            SphereElevated,
+                            SphereBackground,
+                            settings.accent.primary.copy(alpha = 0.34f),
+                            settings.accent.secondary.copy(alpha = 0.12f),
                         ),
                     ),
                 )
-                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
-                .padding(18.dp),
+                .border(1.dp, settings.accent.primary.copy(alpha = 0.65f), shape),
         ) {
+            Canvas(Modifier.fillMaxSize()) {
+                drawLine(
+                    settings.accent.primary.copy(alpha = 0.28f),
+                    Offset(0f, size.height),
+                    Offset(size.width, 0f),
+                    strokeWidth = 2.dp.toPx(),
+                )
+            }
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Column(
+                    Modifier.weight(1f).padding(start = 18.dp, top = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
                     Text(
                         stringResource(if (continuing) R.string.continue_listening else R.string.ready_to_play),
                         color = settings.accent.secondary,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
                     )
                     Text(
                         song.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Black,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -625,19 +641,30 @@ private fun LibraryShowcase(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Button(
-                        onClick = { onPlay(song) },
-                        modifier = Modifier.padding(top = 4.dp),
+                    Row(
+                        Modifier.padding(top = 6.dp).clip(CutCornerShape(8.dp))
+                            .background(settings.accent.secondary).clickable { onPlay(song) }
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp), tint = SphereBackground)
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.play))
+                        Text(stringResource(R.string.play).uppercase(), color = SphereBackground, fontWeight = FontWeight.Black)
                     }
                 }
-                Artwork(song, Modifier.size(132.dp), RoundedCornerShape(22.dp))
+                Artwork(
+                    song,
+                    Modifier.size(146.dp).padding(end = 10.dp).graphicsLayer {
+                        rotationZ = 5f
+                        shadowElevation = 20.dp.toPx()
+                        shape = CutCornerShape(18.dp)
+                        clip = true
+                    },
+                    CutCornerShape(18.dp),
+                )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             QuickCollection(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Rounded.FavoriteBorder,
@@ -671,9 +698,9 @@ private fun QuickCollection(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.height(64.dp).clip(RoundedCornerShape(18.dp))
-            .background(SphereSurface.copy(alpha = 0.92f))
-            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+        modifier.height(62.dp).clip(CutCornerShape(12.dp))
+            .background(SphereSurface)
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CutCornerShape(12.dp))
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

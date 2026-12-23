@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -176,16 +177,20 @@ fun SongRow(
 ) {
     val accent = LocalVisualSettings.current.accent.primary
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (batchSelected == true || selected) accent.copy(alpha = 0.14f) else SphereSurface.copy(alpha = 0.55f))
-            .border(1.dp, if (batchSelected == true) accent.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(12.dp))
+        Modifier.fillMaxWidth()
+            .background(if (batchSelected == true || selected) accent.copy(alpha = 0.14f) else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = if (batchSelected == true) accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
+                shape = CutCornerShape(topEnd = 10.dp),
+            )
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }
-            .padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
+            .padding(start = 8.dp, top = 9.dp, bottom = 9.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
-            Artwork(song, Modifier.fillMaxSize())
+            Artwork(song, Modifier.fillMaxSize(), CutCornerShape(7.dp))
             if (batchSelected != null) Checkbox(
                 batchSelected, null,
                 Modifier.align(Alignment.BottomEnd).size(24.dp)
