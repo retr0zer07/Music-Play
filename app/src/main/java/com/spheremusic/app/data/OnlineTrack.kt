@@ -42,7 +42,7 @@ object OnlineTrackJson {
             ?.getOrNull(1)
 
     private fun firstArray(json: String, key: String): String? {
-        val start = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\[").find(json)?.range?.last()?.plus(1) ?: return null
+        val start = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\[").find(json)?.range?.last() ?: return null
         return objectRange(json, start, '[', ']')
     }
 
