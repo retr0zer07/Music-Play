@@ -132,9 +132,10 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             mediaItems: List<MediaItem>,
         ): ListenableFuture<List<MediaItem>> =
-            immediate(mediaItems.mapNotNull { item ->
-                findSong(item.mediaId)?.let(::playable)
-            })
+            resultFuture {
+                val songs = repository.songs().associateBy { it.id.toString() }
+                mediaItems.mapNotNull { item -> songs[item.mediaId]?.let(::playable) }
+            }
 
         private suspend fun children(parentId: String): List<MediaItem> {
             val songs = repository.songs()

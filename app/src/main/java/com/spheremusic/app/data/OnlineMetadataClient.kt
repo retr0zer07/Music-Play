@@ -140,30 +140,30 @@ private fun firstObjectInArray(json: String, key: String): String? {
                     depth--
                     if (depth == 0) return json.substring(index, cursor + 1)
                 }
+            }
+        }
+    }
+    return null
+}
 
-                private fun firstObject(json: String, key: String): String? {
-                    val start = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\{").find(json)?.range?.last() ?: return null
-                    var depth = 0
-                    var string = false
-                    var escaped = false
-                    for (cursor in start until json.length) {
-                        val character = json[cursor]
-                        if (string) {
-                            if (escaped) escaped = false
-                            else if (character == '\\') escaped = true
-                            else if (character == '"') string = false
-                        } else {
-                            when (character) {
-                                '"' -> string = true
-                                '{' -> depth++
-                                '}' -> {
-                                    depth--
-                                    if (depth == 0) return json.substring(start, cursor + 1)
-                                }
-                            }
-                        }
-                    }
-                    return null
+private fun firstObject(json: String, key: String): String? {
+    val start = Regex("\"${Regex.escape(key)}\"\\s*:\\s*\\{").find(json)?.range?.last() ?: return null
+    var depth = 0
+    var string = false
+    var escaped = false
+    for (cursor in start until json.length) {
+        val character = json[cursor]
+        if (string) {
+            if (escaped) escaped = false
+            else if (character == '\\') escaped = true
+            else if (character == '"') string = false
+        } else {
+            when (character) {
+                '"' -> string = true
+                '{' -> depth++
+                '}' -> {
+                    depth--
+                    if (depth == 0) return json.substring(start, cursor + 1)
                 }
             }
         }

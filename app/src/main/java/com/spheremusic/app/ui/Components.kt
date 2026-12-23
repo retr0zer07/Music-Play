@@ -125,29 +125,30 @@ fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape? = null) {
         }
     }
 
-    @Composable
-    internal fun rememberOnlineMetadata(
-        song: Song?,
-        enabled: Boolean = LocalVisualSettings.current.onlineMetadata,
-    ): OnlineMetadata? {
-        val context = LocalContext.current
-        val metadata by produceState<OnlineMetadata?>(null, song?.id, enabled) {
-            if (song == null || !enabled) return@produceState
-            value = try {
-                OnlineMetadataClient.lookup(context, song)
-            } catch (error: IOException) {
-                Log.w("SphereMusic", "Online metadata unavailable", error)
-                null
-            } catch (error: IllegalArgumentException) {
-                Log.w("SphereMusic", "Invalid online metadata response", error)
-                null
-            } catch (error: IllegalStateException) {
-                Log.w("SphereMusic", "Unexpected online metadata response", error)
-                null
-            }
+}
+
+@Composable
+internal fun rememberOnlineMetadata(
+    song: Song?,
+    enabled: Boolean = LocalVisualSettings.current.onlineMetadata,
+): OnlineMetadata? {
+    val context = LocalContext.current
+    val metadata by produceState<OnlineMetadata?>(null, song?.id, enabled) {
+        if (song == null || !enabled) return@produceState
+        value = try {
+            OnlineMetadataClient.lookup(context, song)
+        } catch (error: IOException) {
+            Log.w("SphereMusic", "Online metadata unavailable", error)
+            null
+        } catch (error: IllegalArgumentException) {
+            Log.w("SphereMusic", "Invalid online metadata response", error)
+            null
+        } catch (error: IllegalStateException) {
+            Log.w("SphereMusic", "Unexpected online metadata response", error)
+            null
         }
-        return metadata
     }
+    return metadata
 }
 
 @Composable
