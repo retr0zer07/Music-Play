@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,8 +54,11 @@ fun AppearanceDialog(
             ) {
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_color), style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        AccentStyle.entries.forEach { accent ->
+                    LazyRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(AccentStyle.entries) { accent ->
                             AccentButton(accent, settings.accent == accent) {
                                 onChange(settings.copy(accent = accent))
                             }
@@ -117,16 +124,27 @@ private fun AppearanceSection(content: @Composable () -> Unit) {
 
 @Composable
 private fun AccentButton(accent: AccentStyle, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(if (selected) 44.dp else 40.dp).clip(CircleShape)
-            .background(accent.primary)
-            .border(
-                width = if (selected) 4.dp else 1.dp,
-                color = if (selected) Color.White else Color.White.copy(alpha = 0.2f),
-                shape = CircleShape,
-            )
-            .clickable(onClick = onClick),
-    )
+    Column(
+        Modifier.width(62.dp).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            Modifier.size(if (selected) 48.dp else 44.dp).clip(CircleShape)
+                .background(Brush.linearGradient(listOf(accent.primary, accent.secondary, accent.background)))
+                .border(
+                    width = if (selected) 4.dp else 1.dp,
+                    color = if (selected) Color.White else Color.White.copy(alpha = 0.2f),
+                    shape = CircleShape,
+                ),
+        )
+        Text(
+            accent.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary else SphereMuted,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable

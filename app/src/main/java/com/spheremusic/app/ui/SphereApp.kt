@@ -253,7 +253,7 @@ fun SphereApp(
                         listOf(
                             LocalArtworkBackground.current.copy(alpha = visualSettings.atmosphere),
                             visualSettings.accent.primary.copy(alpha = visualSettings.atmosphere * 0.08f),
-                            SphereBackground,
+                            visualSettings.accent.background,
                         ),
                     ),
                 )

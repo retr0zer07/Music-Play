@@ -9,11 +9,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
-enum class AccentStyle(val primary: Color, val secondary: Color) {
-    SPHERE(Color(0xFFC5B3FF), Color(0xFFD6F5BC)),
-    OCEAN(Color(0xFF8CCBFF), Color(0xFF80E8D0)),
-    SUNSET(Color(0xFFFFB59A), Color(0xFFFFD18C)),
-    ROSE(Color(0xFFFFA8C5), Color(0xFFC7B8FF)),
+enum class AccentStyle(
+    val label: String,
+    val primary: Color,
+    val secondary: Color,
+    val background: Color,
+) {
+    SPHERE("Sphere", Color(0xFFC5B3FF), Color(0xFFD6F5BC), Color(0xFF171123)),
+    NEON("Neon", Color(0xFFFF4FD8), Color(0xFF6DFFB3), Color(0xFF1A0717)),
+    AURORA("Aurora", Color(0xFF58E6D9), Color(0xFFB5FF6D), Color(0xFF071A1B)),
+    LAVA("Lava", Color(0xFFFF6B45), Color(0xFFFFD15C), Color(0xFF200C08)),
+    ARCTIC("Arctic", Color(0xFF8CD7FF), Color(0xFFE1F5FF), Color(0xFF07131D)),
+    ORCHID("Orchid", Color(0xFFDA8CFF), Color(0xFFFF9BCB), Color(0xFF1A0D20)),
+    CITRUS("Citrus", Color(0xFFC8FF4D), Color(0xFF58FFD1), Color(0xFF111A08)),
+    MONO("Mono", Color(0xFFF1F1F1), Color(0xFFA8A8A8), Color(0xFF111111)),
 }
 
 enum class CoverStyle {
