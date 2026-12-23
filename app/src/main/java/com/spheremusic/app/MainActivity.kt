@@ -42,6 +42,10 @@ import com.spheremusic.app.ui.LocalArtworkBackground
 import com.spheremusic.app.ui.rememberArtworkBackground
 import com.spheremusic.app.ui.rememberLibraryState
 import com.spheremusic.app.ui.rememberVisualSettings
+import com.spheremusic.app.data.SpotifyAuth
+import com.spheremusic.app.data.SpotifyImporter
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: MusicViewModel by viewModels()
@@ -61,6 +65,30 @@ class MainActivity : ComponentActivity() {
         if (text.length > CopiedLyrics.MAX_BYTES) {
             model.clipboardError(IllegalArgumentException("Copied text exceeds 1 MB"))
             return null
+        }
+
+        override fun onNewIntent(intent: Intent) {
+            super.onNewIntent(intent)
+            val uri = intent.data ?: return
+            if (uri.scheme != "spheremusic" || uri.host != "spotify-callback") return
+            val code = uri.getQueryParameter("code") ?: return
+            lifecycleScope.launch {
+                try {
+                    val token = SpotifyAuth.exchange(this@MainActivity, BuildConfig.SPOTIFY_CLIENT_ID, code)
+                    val local = model.state.value.songs
+                    SpotifyImporter(token).playlists().forEach { playlist ->
+                        val ids = playlist.tracks.mapNotNull { remote ->
+                            local.firstOrNull {
+                                it.title.equals(remote.title, true) &&
+                                    (remote.artist.isBlank() || it.artist.equals(remote.artist, true))
+                            }?.id
+                        }.distinct()
+                        if (ids.isNotEmpty()) model.createManyPlaylist(playlist.name, ids)
+                    }
+                } catch (error: Exception) {
+                    android.util.Log.e("SphereMusic", "Spotify import failed", error)
+                }
+            }
         }
         return text.toString()
     }
@@ -180,6 +208,12 @@ class MainActivity : ComponentActivity() {
                             model.lyricsSearchError(error)
                         } catch (error: SecurityException) {
                             model.lyricsSearchError(error)
+                        }
+                    },
+                    onSpotify = {
+                        val clientId = BuildConfig.SPOTIFY_CLIENT_ID
+                        if (clientId.isNotBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW, SpotifyAuth.authorizationUrl(this, clientId)))
                         }
                     },
                     onPasteLyrics = ::readCopiedText,

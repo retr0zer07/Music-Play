@@ -15,6 +15,11 @@ android {
         versionCode = 9
         versionName = "0.1.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val spotifyClientId = providers.gradleProperty("SPOTIFY_CLIENT_ID")
+            .orElse(providers.environmentVariable("SPOTIFY_CLIENT_ID"))
+            .orElse("")
+            .get()
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
     }
 
     buildTypes {
@@ -31,6 +36,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

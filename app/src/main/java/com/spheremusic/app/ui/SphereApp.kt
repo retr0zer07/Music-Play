@@ -84,6 +84,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.MediaItem
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -157,6 +159,7 @@ fun SphereApp(
     onShare: (Song) -> Unit = {},
     onPlayNextSongs: (List<Song>) -> Unit = {},
     onShareSongs: (List<Song>) -> Unit = {},
+    onSpotify: () -> Unit = {},
     playbackPosition: () -> Long = { state.positionMs },
 ) {
     val accent = visualSettings.accent.primary
@@ -180,6 +183,11 @@ fun SphereApp(
     var batchCreate by remember { mutableStateOf(false) }
     var batchDelete by remember { mutableStateOf(false) }
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+    var previewTrack by remember { mutableStateOf<com.spheremusic.app.data.OnlineTrack?>(null) }
+    val previewPlayer = remember { ExoPlayer.Builder(context).build() }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose(previewPlayer::release)
+    }
     fun selectSong(song: Song) {
         selectedIds = if (song.id in selectedIds) selectedIds.filterNot { it == song.id }.toLongArray() else selectedIds + song.id
     }
@@ -324,6 +332,17 @@ fun SphereApp(
                     onVisualSettings,
                 )
             } else {
+                if (section == 1) {
+                    OnlineExplore(
+                        onPreview = { track ->
+                            previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))
+                            previewPlayer.prepare()
+                            previewPlayer.play()
+                            previewTrack = track
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
                 TextField(
                     value = search, onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth(), shape = visualSettings.surfaceShape(14), singleLine = true,
@@ -416,11 +435,26 @@ fun SphereApp(
                                 )
                             }
                         }
+                        }
                     }
                     if (state.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 when {
                     section == 2 && playlist == null -> {
+                        Column {
+                            Text(
+                                stringResource(
+                                    if (com.spheremusic.app.BuildConfig.SPOTIFY_CLIENT_ID.isBlank())
+                                        R.string.spotify_configure else R.string.spotify_import
+                                ),
+                                color = SphereMuted,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            if (com.spheremusic.app.BuildConfig.SPOTIFY_CLIENT_ID.isNotBlank()) {
+                                Button(onSpotify, Modifier.padding(vertical = 10.dp)) {
+                                    Text(stringResource(R.string.spotify_import))
+                                }
+                            }
                         if (state.playlists.isEmpty()) {
                             EmptyState(R.string.empty_playlists, R.string.empty_playlists_body, Modifier.weight(1f)) {
                                 Button({ renameTarget = null; createWithSong = null; nameDialog = true }) {
@@ -443,6 +477,7 @@ fun SphereApp(
                                     }
                                     IconButton({ playlistMenu = item }) {
                                         Icon(Icons.Rounded.MoreVert, stringResource(R.string.playlist_actions, item.name))
+                                    }
                                     }
                                 }
                             }
