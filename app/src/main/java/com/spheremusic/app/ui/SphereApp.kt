@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -306,6 +307,24 @@ fun SphereApp(
                     },
                 )
                 Spacer(Modifier.height(16.dp))
+                if (section == 0 && search.isBlank() && selectedIds.isEmpty() && state.songs.isNotEmpty()) {
+                    LibraryShowcase(
+                        song = state.current ?: state.songs.first(),
+                        continuing = state.current != null,
+                        songCount = state.songs.size,
+                        favoriteCount = state.favorites.size,
+                        playlistCount = state.playlists.size,
+                        onPlay = { song ->
+                            if (state.ready) {
+                                onPlay(state.songs, song, false)
+                                playerOpen = true
+                            }
+                        },
+                        onFavorites = { section = 2 },
+                        onPlaylists = { section = 3 },
+                    )
+                    Spacer(Modifier.height(18.dp))
+                }
                 if (selectedIds.isNotEmpty()) Column {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         IconButton({ selectedIds = longArrayOf() }) { Icon(Icons.Rounded.Close, stringResource(R.string.cancel)) }
@@ -554,6 +573,116 @@ fun EmptyState(title: Int, body: Int?, modifier: Modifier = Modifier, action: @C
         Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         if (body != null) Text(stringResource(body), color = SphereMuted, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         action()
+    }
+}
+
+@Composable
+private fun LibraryShowcase(
+    song: Song,
+    continuing: Boolean,
+    songCount: Int,
+    favoriteCount: Int,
+    playlistCount: Int,
+    onPlay: (Song) -> Unit,
+    onFavorites: () -> Unit,
+    onPlaylists: () -> Unit,
+) {
+    val settings = LocalVisualSettings.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(28.dp))
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            settings.accent.primary.copy(alpha = 0.42f),
+                            settings.accent.secondary.copy(alpha = 0.10f),
+                            SphereElevated,
+                        ),
+                    ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(28.dp))
+                .padding(18.dp),
+        ) {
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(
+                        stringResource(if (continuing) R.string.continue_listening else R.string.ready_to_play),
+                        color = settings.accent.secondary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        song.artist,
+                        color = SphereMuted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Button(
+                        onClick = { onPlay(song) },
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.play))
+                    }
+                }
+                Artwork(song, Modifier.size(132.dp), RoundedCornerShape(22.dp))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            QuickCollection(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.FavoriteBorder,
+                title = stringResource(R.string.favorites),
+                count = pluralStringResource(R.plurals.song_count_short, favoriteCount, favoriteCount),
+                onClick = onFavorites,
+            )
+            QuickCollection(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Rounded.PlaylistPlay,
+                title = stringResource(R.string.playlists),
+                count = pluralStringResource(R.plurals.playlist_count_short, playlistCount, playlistCount),
+                onClick = onPlaylists,
+            )
+        }
+        Text(
+            stringResource(R.string.collection_title, songCount),
+            style = MaterialTheme.typography.labelLarge,
+            color = SphereMuted,
+            modifier = Modifier.padding(top = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun QuickCollection(
+    modifier: Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    count: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier.height(64.dp).clip(RoundedCornerShape(18.dp))
+            .background(SphereSurface.copy(alpha = 0.92f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(title, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Text(count, style = MaterialTheme.typography.bodySmall, color = SphereMuted, maxLines = 1)
+        }
+        Icon(Icons.Rounded.ArrowForward, null, Modifier.size(18.dp), tint = SphereMuted)
     }
 }
 

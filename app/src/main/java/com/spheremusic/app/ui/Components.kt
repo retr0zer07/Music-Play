@@ -177,7 +177,7 @@ fun SongRow(
     val accent = LocalVisualSettings.current.accent.primary
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (batchSelected == true || selected) accent.copy(alpha = 0.10f) else Color.Transparent)
+            .background(if (batchSelected == true || selected) accent.copy(alpha = 0.14f) else SphereSurface.copy(alpha = 0.55f))
             .border(1.dp, if (batchSelected == true) accent.copy(alpha = 0.4f) else Color.Transparent, RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }

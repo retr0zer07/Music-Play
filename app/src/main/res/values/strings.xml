@@ -161,4 +161,15 @@
     <string name="lrclib_lyrics_help">Si no hay letras locales, la siguiente canción puede buscar título y artista en LRCLIB. Los resultados se guardan temporalmente en el teléfono.</string>
     <string name="online_metadata">Portadas y metadatos online</string>
     <string name="online_metadata_help">Si falta una portada, consulta MusicBrainz y Cover Art Archive. No se modifican tus archivos de audio.</string>
+    <string name="continue_listening">Sigue escuchando</string>
+    <string name="ready_to_play">Tu próxima canción</string>
+    <string name="collection_title">%1$d canciones · Tu colección</string>
+    <plurals name="song_count_short">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
+    <plurals name="playlist_count_short">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
 </resources>

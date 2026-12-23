@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -38,27 +41,24 @@ fun AppearanceDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.appearance), fontWeight = FontWeight.Bold) },
+        containerColor = SphereSurface,
+        shape = RoundedCornerShape(28.dp),
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                AppearanceSection {
                     Text(stringResource(R.string.appearance_color), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         AccentStyle.entries.forEach { accent ->
-                            val selected = settings.accent == accent
-                            Box(
-                                Modifier.size(44.dp).clip(CircleShape)
-                                    .background(accent.primary)
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) Color.White else Color.White.copy(alpha = 0.2f),
-                                        shape = CircleShape,
-                                    )
-                                    .clickable { onChange(settings.copy(accent = accent)) },
-                            )
+                            AccentButton(accent, settings.accent == accent) {
+                                onChange(settings.copy(accent = accent))
+                            }
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppearanceSection {
                     Text(stringResource(R.string.appearance_player), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CoverStyle.entries.forEach { style ->
@@ -76,7 +76,7 @@ fun AppearanceDialog(
                         }
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                AppearanceSection {
                     Text(stringResource(R.string.appearance_atmosphere), style = MaterialTheme.typography.labelLarge)
                     Slider(
                         value = settings.atmosphere,
@@ -84,66 +84,70 @@ fun AppearanceDialog(
                         valueRange = 0.15f..1f,
                     )
                 }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(stringResource(R.string.appearance_motion), style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            stringResource(R.string.appearance_motion_help),
-                            color = SphereMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(stringResource(R.string.online_metadata), style = MaterialTheme.typography.labelLarge)
-                            Text(
-                                stringResource(R.string.online_metadata_help),
-                                color = SphereMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                        Switch(
-                            checked = settings.onlineMetadata,
-                            onCheckedChange = { onChange(settings.copy(onlineMetadata = it)) },
-                        )
-                    }
-                    Switch(
-                        checked = settings.motion,
-                        onCheckedChange = { onChange(settings.copy(motion = it)) },
-                    )
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(stringResource(R.string.lrclib_lyrics), style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            stringResource(R.string.lrclib_lyrics_help),
-                            color = SphereMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Switch(
-                        checked = settings.lrclibLyrics,
-                        onCheckedChange = { onChange(settings.copy(lrclibLyrics = it)) },
-                    )
-                }
+                PreferenceSwitch(
+                    title = R.string.appearance_motion,
+                    help = R.string.appearance_motion_help,
+                    checked = settings.motion,
+                ) { onChange(settings.copy(motion = it)) }
+                PreferenceSwitch(
+                    title = R.string.online_metadata,
+                    help = R.string.online_metadata_help,
+                    checked = settings.onlineMetadata,
+                ) { onChange(settings.copy(onlineMetadata = it)) }
+                PreferenceSwitch(
+                    title = R.string.lrclib_lyrics,
+                    help = R.string.lrclib_lyrics_help,
+                    checked = settings.lrclibLyrics,
+                ) { onChange(settings.copy(lrclibLyrics = it)) }
             }
         },
-        confirmButton = {
-            TextButton(onDismiss) { Text(stringResource(R.string.done)) }
-        },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.done)) } },
     )
+}
+
+@Composable
+private fun AppearanceSection(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(SphereElevated.copy(alpha = 0.65f)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = { content() },
+    )
+}
+
+@Composable
+private fun AccentButton(accent: AccentStyle, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(if (selected) 44.dp else 40.dp).clip(CircleShape)
+            .background(accent.primary)
+            .border(
+                width = if (selected) 4.dp else 1.dp,
+                color = if (selected) Color.White else Color.White.copy(alpha = 0.2f),
+                shape = CircleShape,
+            )
+            .clickable(onClick = onClick),
+    )
+}
+
+@Composable
+private fun PreferenceSwitch(
+    title: Int,
+    help: Int,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(SphereElevated.copy(alpha = 0.65f)).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(help), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @Composable
@@ -154,15 +158,15 @@ private fun OptionChip(
     onClick: () -> Unit,
 ) {
     Box(
-        modifier.height(40.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else SphereElevated)
+        modifier.height(46.dp).clip(RoundedCornerShape(14.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else SphereSurface)
             .border(
                 1.dp,
                 if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                RoundedCornerShape(12.dp),
+                RoundedCornerShape(14.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
