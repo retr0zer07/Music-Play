@@ -213,6 +213,8 @@ fun SphereApp(
         val availableIds = collection.map { it.id }.toSet()
         selectedIds = selectedIds.filter { it in availableIds }.toLongArray()
     }
+    val dashboardOpen = permission && section == 0 && search.isBlank() && selectedIds.isEmpty() &&
+        selectedAlbum == null && selectedPlaylist == null
     Scaffold(
         containerColor = LocalArtworkBackground.current,
         contentColor = MaterialTheme.colorScheme.onSurface,
@@ -259,7 +261,7 @@ fun SphereApp(
                 )
                 .padding(padding).padding(horizontal = 16.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!dashboardOpen) Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(painterResource(R.drawable.sphere_logo), null, Modifier.size(38.dp), tint = Color.Unspecified)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
@@ -290,6 +292,25 @@ fun SphereApp(
                         Text(stringResource(if (denied) R.string.open_settings else R.string.grant_permission))
                     }
                 }
+            } else if (dashboardOpen) {
+                PremiumDashboard(
+                    songs = state.songs,
+                    favorites = state.favorites,
+                    playlists = state.playlists,
+                    current = state.current,
+                    search = search,
+                    onSearch = { search = it },
+                    onAppearance = { appearanceOpen = true },
+                    onPlay = { song ->
+                        if (state.ready) {
+                            onPlay(state.songs, song, false)
+                            playerOpen = true
+                        }
+                    },
+                    onFavoriteLibrary = { section = 2 },
+                    onPlaylistLibrary = { section = 3 },
+                    onPlaylist = { selectedPlaylist = it.id; section = 3 },
+                )
             } else {
                 TextField(
                     value = search, onValueChange = { search = it },

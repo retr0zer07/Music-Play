@@ -195,92 +195,32 @@ fun PlayerScreen(
                     }
                 } else BoxWithConstraints(Modifier.weight(1f)) {
                     val viewportHeight = maxHeight
-                    val artworkHeight = (maxHeight * 0.47f).coerceIn(160.dp, 380.dp)
                     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
                         item(key = "cover") {
-                            Column(Modifier.fillMaxWidth().heightIn(min = (viewportHeight - 28.dp).coerceAtLeast(0.dp))) {
-                                BoxWithConstraints(
-                                    Modifier.height(artworkHeight).fillMaxWidth().padding(vertical = 18.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Box(Modifier.size(minOf(maxWidth, maxHeight))
-                                        .then(
-                                            if (visualSettings.coverStyle == CoverStyle.VINYL) {
-                                                Modifier.background(
-                                                    Brush.radialGradient(listOf(accent.copy(alpha = 0.18f), Color.Transparent)),
-                                                    CircleShape,
-                                                ).border(1.dp, accent.copy(alpha = 0.18f), CircleShape).padding(8.dp)
-                                            } else {
-                                                Modifier.padding(4.dp)
-                                            },
-                                        )) {
-                                        PlayerArtwork(song, state.playing, Modifier.fillMaxSize())
-                                    }
-
-                                }
-                                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(onlineMetadata?.title ?: song.title, style = MaterialTheme.typography.titleLarge,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        Text(onlineMetadata?.artist ?: song.artist, Modifier.padding(top = 5.dp), color = SphereMuted,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    }
-                                    FavoriteButton(song.id in state.favorites) { onFavorite(song) }
-                                }
-                                PlayerProgress(
-                                    position = playbackPosition, durationMs = state.durationMs, playing = state.playing,
-                                    dragPosition = dragPosition, onDrag = { dragPosition = it },
-                                    onDragFinished = { dragPosition?.let { onSeek(it.toLong()) }; dragPosition = null },
-                                )
-                                Row(
-                                    Modifier.fillMaxWidth().padding(vertical = 18.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly,
-                                ) {
-                                    IconButton(onShuffle) {
-                                        Icon(Icons.Rounded.Shuffle,
-                                            stringResource(if (state.shuffle) R.string.shuffle_on else R.string.shuffle_off),
-                                            tint = if (state.shuffle) secondary else SphereMuted)
-                                    }
-                                    IconButton(onPrevious) {
-                                        Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.previous), Modifier.size(34.dp))
-                                    }
-                                    IconButton(onToggle, Modifier.size(72.dp).clip(visualSettings.surfaceShape(99)).background(secondary)) {
-                                        Icon(
-                                            if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                            stringResource(if (state.playing) R.string.pause else R.string.play),
-                                            Modifier.size(38.dp), tint = SphereBackground,
-                                        )
-                                    }
-                                    IconButton(onNext) {
-                                        Icon(Icons.Rounded.SkipNext, stringResource(R.string.next), Modifier.size(34.dp))
-                                    }
-                                    val repeatLabel = when (state.repeat) {
-                                        Player.REPEAT_MODE_ONE -> R.string.repeat_one
-                                        Player.REPEAT_MODE_ALL -> R.string.repeat_all
-                                        else -> R.string.repeat_off
-                                    }
-                                    IconButton(onRepeat) {
-                                        Icon(
-                                            if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                                            stringResource(repeatLabel), tint = if (state.repeat != Player.REPEAT_MODE_OFF) secondary else SphereMuted,
-                                        )
-                                    }
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton({ equalizerOpen = true }) {
-                                        Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer), tint = accent)
-                                    }
-                                    TextButton({ scope.launch { list.animateScrollToItem(1) } }, Modifier.weight(1f)) {
-                                        Icon(Icons.Rounded.ExpandMore, null)
-                                        Text(stringResource(R.string.lyrics_scroll_hint), style = MaterialTheme.typography.labelMedium)
-                                    }
-                                    IconButton({ queueOpen = true }) {
-                                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.open_queue), tint = accent)
-                                    }
-                                }
-                                Spacer(Modifier.height(18.dp))
-                            }
+                            PremiumPlayerStage(
+                                state = state,
+                                song = song,
+                                title = onlineMetadata?.title ?: song.title,
+                                artist = onlineMetadata?.artist ?: song.artist,
+                                viewportHeight = viewportHeight,
+                                visualSettings = visualSettings,
+                                dragPosition = dragPosition,
+                                playbackPosition = playbackPosition,
+                                onDrag = { dragPosition = it },
+                                onDragFinished = {
+                                    dragPosition?.let { onSeek(it.toLong()) }
+                                    dragPosition = null
+                                },
+                                onFavorite = { onFavorite(song) },
+                                onToggle = onToggle,
+                                onPrevious = onPrevious,
+                                onNext = onNext,
+                                onShuffle = onShuffle,
+                                onRepeat = onRepeat,
+                                onEqualizer = { equalizerOpen = true },
+                                onLyrics = { scope.launch { list.animateScrollToItem(1) } },
+                                onQueue = { queueOpen = true },
+                            )
                         }
                         item(key = "lyrics-header") {
                             Text(
@@ -295,6 +235,155 @@ fun PlayerScreen(
                                     .background(lyricsSurface).padding(20.dp).semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                             )
+                        }
+
+                        @Composable
+                        fun PremiumPlayerStage(
+                            state: MusicState,
+                            song: Song,
+                            title: String,
+                            artist: String,
+                            viewportHeight: androidx.compose.ui.unit.Dp,
+                            visualSettings: VisualSettings,
+                            dragPosition: Float?,
+                            playbackPosition: () -> Long,
+                            onDrag: (Float) -> Unit,
+                            onDragFinished: () -> Unit,
+                            onFavorite: () -> Unit,
+                            onToggle: () -> Unit,
+                            onPrevious: () -> Unit,
+                            onNext: () -> Unit,
+                            onShuffle: () -> Unit,
+                            onRepeat: () -> Unit,
+                            onEqualizer: () -> Unit,
+                            onLyrics: () -> Unit,
+                            onQueue: () -> Unit,
+                        ) {
+                            val shape = visualSettings.surfaceShape(if (visualSettings.surfaceStyle == SurfaceStyle.SOFT) 30 else 4, true)
+                            val artworkSide = (viewportHeight * 0.42f).coerceIn(260.dp, 370.dp)
+                            Column(
+                                Modifier.fillMaxWidth().heightIn(min = (viewportHeight - 20.dp).coerceAtLeast(0.dp)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                ) {
+                                    Text(
+                                        stringResource(R.string.premium_audio),
+                                        Modifier.border(1.dp, visualSettings.accent.secondary.copy(alpha = 0.5f), visualSettings.surfaceShape(99))
+                                            .padding(horizontal = 12.dp, vertical = 5.dp),
+                                        color = visualSettings.accent.secondary,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.8.sp,
+                                    )
+                                }
+                                Box(
+                                    Modifier.size(artworkSide).clip(shape)
+                                        .border(1.dp, visualSettings.accent.primary.copy(alpha = 0.45f), shape)
+                                        .background(visualSettings.accent.background),
+                                ) {
+                                    PlayerArtwork(song, state.playing, Modifier.fillMaxSize())
+                                    Box(
+                                        Modifier.fillMaxSize().background(
+                                            Brush.verticalGradient(
+                                                listOf(Color.Transparent, Color.Transparent, Color.Black.copy(alpha = 0.78f)),
+                                            ),
+                                        ),
+                                    )
+                                    Column(
+                                        Modifier.align(Alignment.BottomStart).padding(20.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                                    ) {
+                                        Text(title.uppercase(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Black, maxLines = 1)
+                                        Text(artist, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.78f), maxLines = 1)
+                                    }
+                                }
+                                Spacer(Modifier.height(12.dp))
+                                AudioWaveform(state.playing, visualSettings, Modifier.fillMaxWidth().height(66.dp))
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(onFavorite) {
+                                        Icon(
+                                            if (song.id in state.favorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                            stringResource(R.string.favorite_add),
+                                            tint = if (song.id in state.favorites) visualSettings.accent.primary else SphereMuted,
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+                                        Text(artist, color = SphereMuted, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                    }
+                                    IconButton(onEqualizer) { Icon(Icons.Rounded.Equalizer, stringResource(R.string.equalizer), tint = SphereMuted) }
+                                }
+                                PlayerProgress(
+                                    position = playbackPosition,
+                                    durationMs = state.durationMs,
+                                    playing = state.playing,
+                                    dragPosition = dragPosition,
+                                    onDrag = onDrag,
+                                    onDragFinished = onDragFinished,
+                                )
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    IconButton(onShuffle) {
+                                        Icon(Icons.Rounded.Shuffle, stringResource(R.string.shuffle_all),
+                                            tint = if (state.shuffle) visualSettings.accent.secondary else SphereMuted)
+                                    }
+                                    IconButton(onPrevious) { Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(34.dp)) }
+                                    IconButton(onToggle, Modifier.size(76.dp).clip(visualSettings.surfaceShape(99))
+                                        .background(Brush.radialGradient(listOf(visualSettings.accent.secondary, visualSettings.accent.primary)))) {
+                                        Icon(
+                                            if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            stringResource(if (state.playing) R.string.pause else R.string.play),
+                                            Modifier.size(38.dp),
+                                            tint = visualSettings.accent.background,
+                                        )
+                                    }
+                                    IconButton(onNext) { Icon(Icons.Rounded.SkipNext, null, Modifier.size(34.dp)) }
+                                    IconButton(onRepeat) {
+                                        Icon(
+                                            if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                            stringResource(R.string.repeat_all),
+                                            tint = if (state.repeat != Player.REPEAT_MODE_OFF) visualSettings.accent.secondary else SphereMuted,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                Row(
+                                    Modifier.fillMaxWidth().clip(visualSettings.surfaceShape(24))
+                                        .background(Color.White.copy(alpha = 0.035f)).padding(5.dp),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    TextButton(onQueue) { Text(stringResource(R.string.queue_short)) }
+                                    TextButton(onLyrics) { Text(stringResource(R.string.lyrics)) }
+                                    TextButton(onEqualizer) { Text(stringResource(R.string.sound)) }
+                                }
+                            }
+                        }
+
+                        @Composable
+                        fun AudioWaveform(playing: Boolean, visual: VisualSettings, modifier: Modifier) {
+                            Canvas(modifier) {
+                                val center = size.height / 2
+                                val count = 34
+                                val width = size.width / count
+                                for (index in 0 until count) {
+                                    val phase = (index.toFloat() / count) * Math.PI.toFloat() * 2
+                                    val amplitude = if (playing) 0.25f + 0.7f * kotlin.math.abs(kotlin.math.sin(phase * 1.7f)) else 0.22f
+                                    val x = index * width + width / 2
+                                    val half = size.height * amplitude / 2
+                                    drawLine(
+                                        Brush.horizontalGradient(listOf(visual.accent.primary, visual.accent.secondary)),
+                                        androidx.compose.ui.geometry.Offset(x, center - half),
+                                        androidx.compose.ui.geometry.Offset(x, center + half),
+                                        2.dp.toPx(),
+                                    )
+                                }
+                            }
                         }
                         when {
                             state.lyricsLoading -> item(key = "lyrics-loading") {
@@ -342,7 +431,7 @@ fun PlayerScreen(
 }
 
 @Composable
-private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
+internal fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
     val visualSettings = LocalVisualSettings.current
     val squareShape = visualSettings.surfaceShape(24, true)
     when (visualSettings.coverStyle) {
@@ -383,7 +472,7 @@ private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
 }
 
 @Composable
-private fun PlayerProgress(
+internal fun PlayerProgress(
     position: () -> Long,
     durationMs: Long,
     playing: Boolean,
