@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sphere Music UI Prototype</title>
+<style>
+*{box-sizing:border-box}button,input{font:inherit}button{border:0;cursor:pointer}
+:root{--accent:#c5b3ff;--accent2:#d6f5bc;--bg:#111117;--surface:#1c1c24;--muted:#9ca0ad;--text:#f6f4fb}
+body{margin:0;background:#09090d;color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh}
+.phone{width:min(430px,100vw);height:min(900px,100vh);background:linear-gradient(180deg,#fff 0%,#f6f4f8 100%);color:#111;position:relative;overflow:hidden;box-shadow:0 30px 100px #000;border:1px solid #ddd}
+.screen{height:100%;overflow:auto;padding:22px 20px 100px;scrollbar-width:none}.screen::-webkit-scrollbar{display:none}
+.header{display:flex;align-items:center;gap:12px;margin-bottom:18px}.brand{font-size:28px;font-weight:750;letter-spacing:-1.2px;flex:1}.icon-btn{width:40px;height:40px;border-radius:50%;background:transparent;color:var(--text);font-size:21px}
+.search{display:none;align-items:center;gap:10px;background:#fff;border-radius:22px;padding:13px 16px;margin-bottom:15px;color:#777;border:1px solid #eee}.search input{background:transparent;border:0;outline:0;color:#111;width:100%}
+.header .icon-btn{color:#111;background:#f0eef1;width:42px;height:42px;font-size:0;display:grid;place-items:center}.header .icon-btn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabs{display:flex;justify-content:center;gap:24px;border-bottom:0;margin:24px 0 22px;overflow:auto;scrollbar-width:none}.tab{padding:8px 0 10px;background:transparent;color:#777;white-space:nowrap;font-weight:500;font-size:19px}.tab.active{color:#111;border-bottom:0;font-weight:750}.tab.active:after{content:"";display:block;height:2px;width:20px;background:#111;margin:7px auto 0}
+.section-title{display:flex;align-items:center;margin:22px 0 14px}.section-title h2{font-size:17px;margin:0;flex:1;font-weight:500}.section-title span{color:#777;font-size:13px}
+.song{display:flex;align-items:center;gap:13px;padding:8px 2px;border-bottom:0}.cover{width:54px;height:54px;border-radius:20px;background:linear-gradient(135deg,#b67dff,#26334d);object-fit:cover;flex:none;display:grid;place-items:center;font-size:24px}
+.song-info{min-width:0;flex:1}.song-title{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.song-artist{font-size:13px;color:var(--muted);margin-top:4px}.duration{color:var(--muted);font-size:12px}
+.album-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px 14px}.album .cover{width:100%;height:auto;aspect-ratio:1;border-radius:27px}.album strong{display:block;margin-top:9px;text-align:center;font-weight:500}.album small{display:block;color:#888;text-align:center;margin-top:3px}
+.mini{position:absolute;left:10px;right:10px;bottom:10px;background:#f43f7fd9;backdrop-filter:blur(20px);border:0;border-radius:19px;padding:10px;display:flex;align-items:center;gap:11px;box-shadow:0 8px 30px #e83a7155;color:#fff}.mini .cover{width:44px;height:44px;border-radius:50%}.mini-info{flex:1;min-width:0}.mini-info b,.mini-info span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mini-info span{font-size:12px;color:#fff9;margin-top:3px}.play{width:42px;height:42px;border-radius:50%;background:#fff3;color:#fff;font-size:20px}.mini .icon-btn{color:#fff}
+.progress{height:3px;background:#ffffff33;position:absolute;bottom:0;left:20px;right:20px}.progress i{display:block;width:34%;height:100%;background:#fff}
+.player{position:absolute;inset:0;background:linear-gradient(180deg,#f6c9cf 0%,#b66a8c 58%,#6c244c 100%);color:#fff;z-index:5;display:none;flex-direction:column;padding:22px 24px 34px;transition:.25s}.player.open{display:flex}.player-head{display:flex;align-items:center;gap:4px}.player-head button{color:#fff}.player-head .spacer{flex:1}.player-head b{display:none}.player-cover{width:100%;aspect-ratio:1;border-radius:28px;object-fit:cover;background:linear-gradient(145deg,#274b70,#d39b65);margin:42px 0 38px;box-shadow:0 24px 55px #47142d55;display:grid;place-items:center;font-size:100px;overflow:hidden}
+.player-title{text-align:center;font-size:20px;font-weight:500;line-height:1.1;color:#fff}.player-artist{text-align:center;color:#ffffffb8;margin-top:7px;font-size:15px}.quick-actions{display:flex;justify-content:center;gap:45px;margin:28px 0 10px}.quick-actions button{width:45px;height:45px;background:#ffffff18;border-radius:50%;color:#fff;font-size:22px}.seek{margin:22px 0 8px;height:4px;background:#ffffff3d;border-radius:4px}.seek span{display:block;width:34%;height:100%;background:#fff;border-radius:4px;position:relative}.seek span:after{content:"";position:absolute;right:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:#fff}.times{display:flex;justify-content:space-between;color:#ffffffd9;font-size:12px}
+.controls{display:flex;align-items:center;justify-content:space-around;margin-top:28px}.controls button{background:#ffffff12;color:#fff;font-size:24px;width:48px;height:48px;border-radius:50%}.controls .main-play{width:78px;height:78px;border-radius:50%;background:#fff;color:#6c244c;font-size:32px;box-shadow:0 10px 30px #4c163f33}.actions{display:none}
+.settings{position:absolute;inset:0;z-index:8;background:#0008;display:none;place-items:center;padding:24px}.settings.open{display:grid}.sheet{background:var(--surface);width:100%;border-radius:24px;padding:20px;box-shadow:0 20px 70px #000}.sheet h2{margin:0 0 18px}.palettes{display:flex;gap:12px;overflow:auto;padding-bottom:10px}.swatch{width:46px;height:46px;border-radius:50%;flex:none;border:3px solid transparent}.swatch.selected{border-color:#fff}.note{color:var(--muted);font-size:13px;line-height:1.5}.close{width:100%;margin-top:16px;background:var(--accent);color:#111;padding:12px;border-radius:15px;font-weight:700}
+.empty{padding:65px 20px;text-align:center;color:var(--muted)}
+@media(min-width:700px){.phone{height:880px;border-radius:34px}}
+</style>
+</head>
+<body>
+<main class="phone">
+  <section class="screen">
+    <header class="header"><div class="brand">Sphere Music</div><button class="icon-btn" aria-label="Buscar" onclick="document.querySelector('.search').style.display='flex';document.querySelector('.search input').focus()"><svg viewBox="0 0 24 24"><circle cx="10.7" cy="10.7" r="6.7"/><path d="m16 16 5 5"/></svg></button><button class="icon-btn" aria-label="Opciones" onclick="openSettings()"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg></button></header>
+    <label class="search">⌕<input id="search" placeholder="Buscar canción, artista o álbum" oninput="renderSongs()"></label>
+    <nav class="tabs"><button class="tab active" data-tab="songs">Para ti</button><button class="tab" data-tab="favorites">Favoritos</button><button class="tab" data-tab="playlists">Playlists</button><button class="tab" data-tab="albums">Álbumes</button></nav>
+    <div id="content"></div>
+  </section>
+  <div class="mini" onclick="openPlayer()"><div class="cover" id="miniCover">✦</div><div class="mini-info"><b id="miniTitle">Midnight Echoes</b><span id="miniArtist">Aurelia Vance</span></div><button class="play" onclick="event.stopPropagation();togglePlay()">▶</button><button class="icon-btn" onclick="event.stopPropagation();nextSong()">⏭</button><div class="progress"><i></i></div></div>
+  <section class="player" id="player">
+    <header class="player-head"><button class="icon-btn" onclick="closePlayer()">⌄</button><div class="spacer"></div><button class="icon-btn" onclick="alert('Temporizador')">◷</button><button class="icon-btn" onclick="alert('Sonido')">⌁</button><button class="icon-btn" onclick="alert('Ecualizador')">▥</button><button class="icon-btn" onclick="alert('Menú')">⋯</button></header>
+    <div class="player-cover" id="playerCover">✦</div>
+    <div class="player-title" id="playerTitle">Midnight Echoes</div><div class="player-artist" id="playerArtist">Aurelia Vance</div>
+    <div class="quick-actions"><button onclick="alert('Favorito')">♡</button><button onclick="alert('Compartir')">⌯</button></div>
+    <div class="seek"><span></span></div><div class="times"><span>02:14</span><span>04:38</span></div>
+    <div class="controls"><button onclick="alert('Mezcla')">⌁</button><button onclick="previousSong()">◀</button><button class="main-play" onclick="togglePlay()">Ⅱ</button><button onclick="nextSong()">▶</button><button onclick="alert('Repetir')">↻</button></div>
+    <div class="actions"><button onclick="alert('Favorito')">♡<br>Favoritos</button><button onclick="alert('Ecualizador')">≛<br>Ecualizador</button><button onclick="alert('Letras')">≡<br>Letras</button><button onclick="alert('Cola')">☷<br>Cola</button></div>
+  </section>
+  <section class="settings" id="settings"><div class="sheet"><h2>Apariencia</h2><div class="palettes" id="palettes"></div><p class="note">El mismo diseño cambia de color. Edita este HTML para ajustar radios, espacios, tipografía y navegación antes de llevarlo a Compose.</p><button class="close" onclick="closeSettings()">Listo</button></div></section>
+</main>
+<script>
+const songs=[
+ {title:'Midnight Echoes',artist:'Aurelia Vance',album:'The Midnight Sessions',duration:'4:38',color:'linear-gradient(145deg,#274b70,#d39b65)',mark:'✦',favorite:true},
+ {title:'Blind',artist:'Korn',album:'Korn',duration:'4:18',color:'linear-gradient(145deg,#dadada,#161616)',mark:'◒',favorite:true},
+ {title:'Falling Away from Me',artist:'Korn',album:'Issues',duration:'4:59',color:'linear-gradient(145deg,#7a251e,#171717)',mark:'⚡'},
+ {title:'Velvet Horizon',artist:'Kairos',album:'Velvet Horizon',duration:'3:47',color:'linear-gradient(145deg,#f1a9c5,#593f8a)',mark:'●'},
+ {title:'Acoustic Sessions',artist:'Eleanor Thorne',album:'Acoustic Sessions',duration:'5:12',color:'linear-gradient(145deg,#ba6d2f,#382317)',mark:'♬'},
+ {title:'Noir Waves',artist:'Synthesist',album:'Noir',duration:'3:55',color:'linear-gradient(145deg,#17233a,#7b8fa9)',mark:'≈'}
+];
+let tab='songs',index=0,playing=true;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));renderSongs()});
+function renderSongs(){
+ const q=document.querySelector('#search').value.toLowerCase(); const shown=songs.filter(s=>(s.title+s.artist+s.album).toLowerCase().includes(q)&&(tab!=='favorites'||s.favorite));
+ const c=document.querySelector('#content');
+ if(tab==='songs'){
+   c.innerHTML='<div class="section-title"><h2>Playlists para ti</h2><span>Ver todas</span></div><div class="album-grid">'+
+   [{name:'Mellow Pop',song:songs[3]},{name:'Kitchen Swagger',song:songs[4]}].map(x=>`<div class="album" onclick="selectSong(${songs.indexOf(x.song)})"><div class="cover" style="background:${x.song.color}">${x.song.mark}</div><strong>${x.name}</strong><small>Mezcla personal</small></div>`).join('')+'</div>'+
+   '<div class="section-title"><h2>Top selecciones</h2><span>Para ti</span></div><div class="album-grid">'+
+   [{name:'Top 50 · Global',song:songs[5],color:'#006b78'},{name:'Top 50 · USA',song:songs[1],color:'#dd225d'},{name:'Top 50 · Noche',song:songs[0],color:'#74409c'},{name:'Top 50 · Relax',song:songs[2],color:'#dfb74d'}].map(x=>`<div class="album" onclick="selectSong(${songs.indexOf(x.song)})"><div class="cover" style="background:linear-gradient(145deg,${x.color},${x.color}bb)"><b style="font-size:28px;color:white">${x.name.split(' · ')[0]}</b></div><strong>${x.name}</strong><small>Sphere Music</small></div>`).join('')+'</div>';
+   return;
+ }
+ if(tab==='albums'){c.innerHTML='<div class="section-title"><h2>Álbumes</h2><span>'+shown.length+' álbumes</span></div><div class="album-grid">'+shown.map((s,i)=>`<div class="album" onclick="selectSong(${songs.indexOf(s)})"><div class="cover" style="background:${s.color}">${s.mark}</div><strong>${s.title}</strong><small>${s.artist}</small></div>`).join('')+'</div>';return}
+ if(tab==='playlists'){c.innerHTML='<div class="section-title"><h2>Playlists</h2><span>3 listas</span></div><div class="album-grid">'+['Favoritas','Noche tranquila','Repetición'].map((n,i)=>`<div class="album"><div class="cover" style="background:${songs[i].color}">${songs[i].mark}</div><strong>${n}</strong><small>Mezcla personal</small></div>`).join('')+'</div>';return}
+ c.innerHTML=`<div class="section-title"><h2>${tab==='favorites'?'Favoritos':'Canciones'}</h2><span>${shown.length} canciones</span></div>`+shown.map((s)=>`<div class="song" onclick="selectSong(${songs.indexOf(s)})"><div class="cover" style="background:${s.color}">${s.mark}</div><div class="song-info"><div class="song-title">${s.title}</div><div class="song-artist">${s.artist}</div></div><div class="duration">${s.duration}</div><button class="icon-btn" onclick="event.stopPropagation();alert('Opciones de ${s.title}')">⋮</button></div>`).join('');
+ if(!shown.length)c.innerHTML='<div class="empty">No encontramos canciones.</div>';
+}
+function selectSong(i){index=i;syncSong();openPlayer()}
+function syncSong(){let s=songs[index];for(const id of ['miniCover','playerCover']){let el=document.getElementById(id);el.style.background=s.color;el.textContent=s.mark}document.getElementById('miniTitle').textContent=document.getElementById('playerTitle').textContent=s.title;document.getElementById('miniArtist').textContent=document.getElementById('playerArtist').textContent=s.artist}
+function nextSong(){index=(index+1)%songs.length;syncSong()}function previousSong(){index=(index-1+songs.length)%songs.length;syncSong()}
+function togglePlay(){playing=!playing;document.querySelectorAll('.play,.main-play').forEach(b=>b.textContent=playing?'Ⅱ':'▶')}
+function openPlayer(){document.getElementById('player').classList.add('open')}function closePlayer(){document.getElementById('player').classList.remove('open')}
+function openSettings(){document.getElementById('settings').classList.add('open')}function closeSettings(){document.getElementById('settings').classList.remove('open')}
+const palettes=[['Sphere','#c5b3ff','#d6f5bc','#111117'],['Lava','#ff6b45','#ffd15c','#200c08'],['Arctic','#8cd7ff','#e1f5ff','#07131d'],['Neon','#ff4fd8','#6dffb3','#1a0717'],['Mono','#f1f1f1','#aaa','#111']];
+document.querySelector('#palettes').innerHTML=palettes.map((p,i)=>`<button title="${p[0]}" class="swatch ${i===0?'selected':''}" style="background:linear-gradient(135deg,${p[1]},${p[2]},${p[3]})" onclick="setPalette(${i})"></button>`).join('');
+function setPalette(i){let p=palettes[i];document.documentElement.style.setProperty('--accent',p[1]);document.documentElement.style.setProperty('--accent2',p[2]);document.documentElement.style.setProperty('--bg',p[3]);document.querySelectorAll('.swatch').forEach((x,n)=>x.classList.toggle('selected',n===i))}
+function refreshSongs(){document.querySelector('.section-title span').textContent=songs.length+' canciones actualizadas'}
+syncSong();renderSongs();
+</script>
+</body>
+</html>
