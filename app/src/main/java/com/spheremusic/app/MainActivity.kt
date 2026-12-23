@@ -67,30 +67,31 @@ class MainActivity : ComponentActivity() {
             return null
         }
 
-        override fun onNewIntent(intent: Intent) {
-            super.onNewIntent(intent)
-            val uri = intent.data ?: return
-            if (uri.scheme != "spheremusic" || uri.host != "spotify-callback") return
-            val code = uri.getQueryParameter("code") ?: return
-            lifecycleScope.launch {
-                try {
-                    val token = SpotifyAuth.exchange(this@MainActivity, BuildConfig.SPOTIFY_CLIENT_ID, code)
-                    val local = model.state.value.songs
-                    SpotifyImporter(token).playlists().forEach { playlist ->
-                        val ids = playlist.tracks.mapNotNull { remote ->
-                            local.firstOrNull {
-                                it.title.equals(remote.title, true) &&
-                                    (remote.artist.isBlank() || it.artist.equals(remote.artist, true))
-                            }?.id
-                        }.distinct()
-                        if (ids.isNotEmpty()) model.createManyPlaylist(playlist.name, ids)
-                    }
-                } catch (error: Exception) {
-                    android.util.Log.e("SphereMusic", "Spotify import failed", error)
+        return text.toString()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val uri = intent.data ?: return
+        if (uri.scheme != "spheremusic" || uri.host != "spotify-callback") return
+        val code = uri.getQueryParameter("code") ?: return
+        lifecycleScope.launch {
+            try {
+                val token = SpotifyAuth.exchange(this@MainActivity, BuildConfig.SPOTIFY_CLIENT_ID, code)
+                val local = model.state.value.songs
+                SpotifyImporter(token).playlists().forEach { playlist ->
+                    val ids = playlist.tracks.mapNotNull { remote ->
+                        local.firstOrNull {
+                            it.title.equals(remote.title, true) &&
+                                (remote.artist.isBlank() || it.artist.equals(remote.artist, true))
+                        }?.id
+                    }.distinct()
+                    if (ids.isNotEmpty()) model.createManyPlaylist(playlist.name, ids)
                 }
+            } catch (error: Exception) {
+                android.util.Log.e("SphereMusic", "Spotify import failed", error)
             }
         }
-        return text.toString()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -183,6 +183,7 @@ fun SphereApp(
     var batchCreate by remember { mutableStateOf(false) }
     var batchDelete by remember { mutableStateOf(false) }
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
     var previewTrack by remember { mutableStateOf<com.spheremusic.app.data.OnlineTrack?>(null) }
     val previewPlayer = remember { ExoPlayer.Builder(context).build() }
     androidx.compose.runtime.DisposableEffect(Unit) {
@@ -192,7 +193,6 @@ fun SphereApp(
         selectedIds = if (song.id in selectedIds) selectedIds.filterNot { it == song.id }.toLongArray() else selectedIds + song.id
     }
     val snackbar = remember { SnackbarHostState() }
-    val context = LocalContext.current
     LaunchedEffect(notices) { notices.collect { snackbar.showSnackbar(context.getString(it)) } }
     val playlist = state.playlists.find { it.id == selectedPlaylist }
     LaunchedEffect(state.playlists, selectedPlaylist) {

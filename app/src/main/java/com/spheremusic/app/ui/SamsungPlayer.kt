@@ -29,6 +29,8 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -157,8 +159,8 @@ internal fun NeonPlayerStage(
                 onClick = onFavorite,
             )
             SimplePlayerAction(Icons.Rounded.Equalizer, stringResource(R.string.equalizer), onEqualizer)
-            SimplePlayerActionLabel(stringResource(R.string.lyrics), onLyrics)
-            SimplePlayerActionLabel(stringResource(R.string.queue_short), onQueue)
+            SimplePlayerAction(Icons.Rounded.Lyrics, stringResource(R.string.lyrics), onLyrics)
+            SimplePlayerAction(Icons.Rounded.QueueMusic, stringResource(R.string.queue_short), onQueue)
         }
         Slider(
             value = volume.intValue.toFloat(),
@@ -197,9 +199,3 @@ private fun SimplePlayerAction(
     }
 }
 
-@Composable
-private fun SimplePlayerActionLabel(label: String, onClick: () -> Unit) {
-    TextButton(onClick) {
-        Text(label, color = SphereMuted, style = MaterialTheme.typography.labelSmall)
-    }
-}
