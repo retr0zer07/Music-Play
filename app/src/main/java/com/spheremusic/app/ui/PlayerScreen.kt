@@ -200,7 +200,7 @@ fun PlayerScreen(
                     val viewportHeight = maxHeight
                     LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
                         item(key = "cover") {
-                            SamsungPlayerStage(
+                            NeonPlayerStage(
                                 state = state,
                                 song = song,
                                 title = onlineMetadata?.title ?: song.title,
