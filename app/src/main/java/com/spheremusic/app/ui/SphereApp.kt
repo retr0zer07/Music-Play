@@ -592,10 +592,10 @@ private fun LibraryShowcase(
     onPlaylists: () -> Unit,
 ) {
     val settings = LocalVisualSettings.current
-    val shape = CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
+    val panelShape = CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(170.dp).clip(shape)
+            Modifier.fillMaxWidth().height(170.dp).clip(panelShape)
                 .background(
                     Brush.linearGradient(
                         listOf(
@@ -605,7 +605,7 @@ private fun LibraryShowcase(
                         ),
                     ),
                 )
-                .border(1.dp, settings.accent.primary.copy(alpha = 0.65f), shape),
+                .border(1.dp, settings.accent.primary.copy(alpha = 0.65f), panelShape),
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 drawLine(
@@ -657,8 +657,6 @@ private fun LibraryShowcase(
                     Modifier.size(146.dp).padding(end = 10.dp).graphicsLayer {
                         rotationZ = 5f
                         shadowElevation = 20.dp.toPx()
-                        shape = CutCornerShape(18.dp)
-                        clip = true
                     },
                     CutCornerShape(18.dp),
                 )
