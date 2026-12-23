@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -203,9 +204,16 @@ fun PlayerScreen(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Box(Modifier.size(minOf(maxWidth, maxHeight))
-                                        .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.12f), Color.Transparent)), CircleShape)
-                                        .border(1.dp, accent.copy(alpha = 0.12f), CircleShape)
-                                        .padding(8.dp)) {
+                                        .then(
+                                            if (visualSettings.coverStyle == CoverStyle.VINYL) {
+                                                Modifier.background(
+                                                    Brush.radialGradient(listOf(accent.copy(alpha = 0.18f), Color.Transparent)),
+                                                    CircleShape,
+                                                ).border(1.dp, accent.copy(alpha = 0.18f), CircleShape).padding(8.dp)
+                                            } else {
+                                                Modifier.padding(4.dp)
+                                            },
+                                        )) {
                                         PlayerArtwork(song, state.playing, Modifier.fillMaxSize())
                                     }
 
@@ -331,17 +339,37 @@ fun PlayerScreen(
 private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
     when (LocalVisualSettings.current.coverStyle) {
         CoverStyle.VINYL -> RecordArtwork(song, playing, modifier)
-        CoverStyle.SQUARE -> Artwork(song, modifier, RoundedCornerShape(20.dp))
+        CoverStyle.SQUARE -> Artwork(
+            song,
+            modifier.padding(10.dp).graphicsLayer {
+                shadowElevation = 22.dp.toPx()
+                shape = RoundedCornerShape(24.dp)
+                clip = true
+            },
+            RoundedCornerShape(24.dp),
+        )
         CoverStyle.FLOATING -> Box(
-            modifier.padding(12.dp)
+            modifier.padding(16.dp)
                 .graphicsLayer {
-                    rotationZ = -2f
                     shadowElevation = 24.dp.toPx()
-                    shape = RoundedCornerShape(28.dp)
-                    clip = true
                 },
         ) {
-            Artwork(song, Modifier.fillMaxSize(), RoundedCornerShape(28.dp))
+            Artwork(
+                song,
+                Modifier.fillMaxSize(0.82f).align(Alignment.CenterStart)
+                    .graphicsLayer {
+                        rotationZ = -8f
+                        translationY = 8.dp.toPx()
+                        alpha = 0.58f
+                    },
+                CutCornerShape(22.dp),
+            )
+            Artwork(
+                song,
+                Modifier.fillMaxSize(0.86f).align(Alignment.CenterEnd)
+                    .graphicsLayer { rotationZ = 5f },
+                CutCornerShape(22.dp),
+            )
         }
     }
 }

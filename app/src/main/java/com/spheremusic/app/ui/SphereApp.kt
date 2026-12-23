@@ -562,7 +562,9 @@ fun SphereApp(
         dismissButton = { TextButton({ batchDelete = false }) { Text(stringResource(R.string.cancel)) } },
     )
     if (appearanceOpen) {
-        AppearanceDialog(visualSettings, onVisualSettings) { appearanceOpen = false }
+        AppearanceDialog(visualSettings, state.current ?: state.songs.firstOrNull(), onVisualSettings) {
+            appearanceOpen = false
+        }
     }
 }
 

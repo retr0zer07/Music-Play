@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,14 +32,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.spheremusic.app.R
+import com.spheremusic.app.data.Song
 
 @Composable
 fun AppearanceDialog(
     settings: VisualSettings,
+    previewSong: Song? = null,
     onChange: (VisualSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -67,18 +71,12 @@ fun AppearanceDialog(
                 }
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_player), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CoverStyle.entries.forEach { style ->
-                            OptionChip(
-                                label = stringResource(
-                                    when (style) {
-                                        CoverStyle.VINYL -> R.string.appearance_vinyl
-                                        CoverStyle.SQUARE -> R.string.appearance_square
-                                        CoverStyle.FLOATING -> R.string.appearance_floating
-                                    },
-                                ),
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(CoverStyle.entries) { style ->
+                            CoverStyleCard(
+                                song = previewSong,
+                                style = style,
                                 selected = settings.coverStyle == style,
-                                modifier = Modifier.weight(1f),
                             ) { onChange(settings.copy(coverStyle = style)) }
                         }
                     }
@@ -169,29 +167,67 @@ private fun PreferenceSwitch(
 }
 
 @Composable
-private fun OptionChip(
-    label: String,
+private fun CoverStyleCard(
+    song: Song?,
+    style: CoverStyle,
     selected: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier.height(46.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else SphereSurface)
+    Column(
+        Modifier.width(104.dp).clip(RoundedCornerShape(16.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else SphereSurface)
             .border(
-                1.dp,
+                if (selected) 2.dp else 1.dp,
                 if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                RoundedCornerShape(14.dp),
+                RoundedCornerShape(16.dp),
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp),
-        contentAlignment = Alignment.Center,
+            .padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            when (style) {
+                CoverStyle.VINYL -> {
+                    Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape).background(Color(0xFF09090C)))
+                    Artwork(song, Modifier.fillMaxWidth(0.62f).aspectRatio(1f).clip(CircleShape))
+                }
+                CoverStyle.SQUARE -> Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(10.dp))
+                CoverStyle.FLOATING -> {
+                    Artwork(
+                        song,
+                        Modifier.fillMaxWidth(0.78f).aspectRatio(1f)
+                            .graphicsLayer { rotationZ = -7f; translationX = -5.dp.toPx() }
+                            .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)),
+                        RoundedCornerShape(10.dp),
+                    )
+                    Artwork(
+                        song,
+                        Modifier.fillMaxWidth(0.78f).aspectRatio(1f)
+                            .graphicsLayer {
+                                rotationZ = 5f
+                                translationX = 7.dp.toPx()
+                                shadowElevation = 10.dp.toPx()
+                            },
+                        RoundedCornerShape(10.dp),
+                    )
+                }
+            }
+        }
         Text(
-            label,
+            stringResource(
+                when (style) {
+                    CoverStyle.VINYL -> R.string.appearance_vinyl
+                    CoverStyle.SQUARE -> R.string.appearance_square
+                    CoverStyle.FLOATING -> R.string.appearance_floating
+                },
+            ),
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) MaterialTheme.colorScheme.primary else SphereMuted,
             maxLines = 1,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         )
     }
 }
