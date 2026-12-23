@@ -245,7 +245,7 @@ fun PlayerScreen(
                                     IconButton(onPrevious) {
                                         Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.previous), Modifier.size(34.dp))
                                     }
-                                    IconButton(onToggle, Modifier.size(72.dp).clip(CircleShape).background(secondary)) {
+                                    IconButton(onToggle, Modifier.size(72.dp).clip(visualSettings.surfaceShape(99)).background(secondary)) {
                                         Icon(
                                             if (state.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                             stringResource(if (state.playing) R.string.pause else R.string.play),
@@ -285,7 +285,13 @@ fun PlayerScreen(
                         item(key = "lyrics-header") {
                             Text(
                                 stringResource(R.string.lyrics),
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                                Modifier.fillMaxWidth().clip(
+                                    if (visualSettings.surfaceStyle == SurfaceStyle.SOFT) {
+                                        RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                                    } else {
+                                        CutCornerShape(topStart = 18.dp, topEnd = 18.dp)
+                                    },
+                                )
                                     .background(lyricsSurface).padding(20.dp).semantics { heading() },
                                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                             )
@@ -343,10 +349,10 @@ private fun PlayerArtwork(song: Song, playing: Boolean, modifier: Modifier) {
             song,
             modifier.padding(10.dp).graphicsLayer {
                 shadowElevation = 22.dp.toPx()
-                shape = RoundedCornerShape(24.dp)
+                shape = LocalVisualSettings.current.surfaceShape(24, true)
                 clip = true
             },
-            RoundedCornerShape(24.dp),
+            LocalVisualSettings.current.surfaceShape(24, true),
         )
         CoverStyle.FLOATING -> Box(
             modifier.padding(16.dp)

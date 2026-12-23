@@ -78,8 +78,10 @@ fun formatTime(milliseconds: Long): String {
 
 @Composable
 fun Artwork(song: Song?, modifier: Modifier = Modifier, shape: Shape? = null) {
-    val artworkShape = shape ?: RoundedCornerShape(
-        if (LocalVisualSettings.current.coverStyle == CoverStyle.SQUARE) 4.dp else 14.dp,
+    val settings = LocalVisualSettings.current
+    val artworkShape = shape ?: settings.surfaceShape(
+        if (settings.coverStyle == CoverStyle.SQUARE) 4 else 14,
+        true,
     )
     val palette = artworkPalettes[Math.floorMod(song?.albumId ?: 0L, artworkPalettes.size.toLong()).toInt()]
     val brush = remember(palette) { Brush.linearGradient(palette) }
@@ -182,7 +184,7 @@ fun SongRow(
             .border(
                 width = 1.dp,
                 color = if (batchSelected == true) accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.06f),
-                shape = CutCornerShape(topEnd = 10.dp),
+                shape = LocalVisualSettings.current.surfaceShape(12, true),
             )
             .combinedClickable(onClick = onPlay, onLongClick = onLongPress)
             .semantics { if (batchSelected != null) this.selected = batchSelected }
@@ -190,11 +192,11 @@ fun SongRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
-            Artwork(song, Modifier.fillMaxSize(), CutCornerShape(7.dp))
+            Artwork(song, Modifier.fillMaxSize(), LocalVisualSettings.current.surfaceShape(8, true))
             if (batchSelected != null) Checkbox(
                 batchSelected, null,
                 Modifier.align(Alignment.BottomEnd).size(24.dp)
-                    .background(SphereSurface, RoundedCornerShape(8.dp)),
+                    .background(SphereSurface, LocalVisualSettings.current.surfaceShape(8)),
             )
         }
         Spacer(Modifier.width(14.dp))

@@ -293,7 +293,7 @@ fun SphereApp(
             } else {
                 TextField(
                     value = search, onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), shape = visualSettings.surfaceShape(14), singleLine = true,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = SphereElevated,
                         unfocusedContainerColor = SphereSurface,
@@ -362,7 +362,7 @@ fun SphereApp(
                     if (section == 0 || (section == 3 && playlist != null)) IconButton(
                         onClick = { filtered.randomOrNull()?.let { onPlay(filtered, it, true); playerOpen = true } },
                         enabled = state.ready && filtered.isNotEmpty(),
-                        modifier = Modifier.padding(horizontal = 6.dp).clip(CircleShape)
+                        modifier = Modifier.padding(horizontal = 6.dp).clip(visualSettings.surfaceShape(99))
                             .background(if (state.ready && filtered.isNotEmpty()) secondary else SphereSurface),
                     ) {
                         Icon(Icons.Rounded.Shuffle, stringResource(R.string.shuffle_all),
@@ -399,7 +399,7 @@ fun SphereApp(
                             EmptyState(R.string.no_playlist_results, R.string.no_playlist_results_body, Modifier.weight(1f))
                         } else LazyColumn(Modifier.weight(1f)) {
                             items(visiblePlaylists, key = { it.id }) { item ->
-                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(RoundedCornerShape(14.dp))
+                                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).clip(visualSettings.surfaceShape(14))
                                     .background(SphereSurface).clickable { selectedPlaylist = item.id }.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
                                     Artwork(item.songIds.firstNotNullOfOrNull(songsById::get), Modifier.size(56.dp))
@@ -440,9 +440,9 @@ fun SphereApp(
                         ) {
                             items(albums, key = { it.first().albumId }) { songs ->
                                 val song = songs.first()
-                                Column(Modifier.clip(RoundedCornerShape(16.dp)).background(SphereSurface)
+                                Column(Modifier.clip(visualSettings.surfaceShape(16)).background(SphereSurface)
                                     .clickable { selectedAlbum = song.albumId }.padding(10.dp)) {
-                                    Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(12.dp))
+                                    Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), visualSettings.surfaceShape(12))
                                     Text(song.album, Modifier.padding(top = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                     Text(song.artist, color = SphereMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
@@ -594,7 +594,11 @@ private fun LibraryShowcase(
     onPlaylists: () -> Unit,
 ) {
     val settings = LocalVisualSettings.current
-    val panelShape = CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
+    val panelShape = if (settings.surfaceStyle == SurfaceStyle.SOFT) {
+        RoundedCornerShape(30.dp)
+    } else {
+        CutCornerShape(topStart = 0.dp, topEnd = 28.dp, bottomEnd = 0.dp, bottomStart = 28.dp)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(
             Modifier.fillMaxWidth().height(170.dp).clip(panelShape)
@@ -644,7 +648,7 @@ private fun LibraryShowcase(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Row(
-                        Modifier.padding(top = 6.dp).clip(CutCornerShape(8.dp))
+                        Modifier.padding(top = 6.dp).clip(settings.surfaceShape(12, true))
                             .background(settings.accent.secondary).clickable { onPlay(song) }
                             .padding(horizontal = 16.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -660,7 +664,7 @@ private fun LibraryShowcase(
                         rotationZ = 5f
                         shadowElevation = 20.dp.toPx()
                     },
-                    CutCornerShape(18.dp),
+                    settings.surfaceShape(18, true),
                 )
             }
         }
@@ -698,9 +702,9 @@ private fun QuickCollection(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier.height(62.dp).clip(CutCornerShape(12.dp))
+        modifier.height(62.dp).clip(LocalVisualSettings.current.surfaceShape(16, true))
             .background(SphereSurface)
-            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), CutCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f), LocalVisualSettings.current.surfaceShape(16, true))
             .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -718,10 +722,11 @@ private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, durat
     val settings = LocalVisualSettings.current
     val accent = settings.accent.primary
     val openDescription = stringResource(R.string.open_player)
+    val shape = settings.surfaceShape(18)
     Column(
         Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-            .border(1.dp, accent.copy(alpha = 0.15f), RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, accent.copy(alpha = 0.15f), shape)
+            .clip(shape)
             .background(Brush.horizontalGradient(listOf(SphereElevated, SphereSurface)))
             .clickable(onClickLabel = openDescription, onClick = onOpen)
             .semantics { contentDescription = openDescription },
@@ -732,7 +737,7 @@ private fun MiniPlayer(song: Song, playing: Boolean, position: () -> Long, durat
                 Text(song.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = SphereMuted, style = MaterialTheme.typography.bodySmall)
             }
-            IconButton(onToggle, Modifier.clip(CircleShape).background(settings.accent.secondary)) {
+            IconButton(onToggle, Modifier.clip(settings.surfaceShape(99)).background(settings.accent.secondary)) {
                 Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     stringResource(if (playing) R.string.pause else R.string.play), tint = SphereBackground)
             }

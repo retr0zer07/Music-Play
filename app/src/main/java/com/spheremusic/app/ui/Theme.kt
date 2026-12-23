@@ -56,9 +56,9 @@ fun SphereTheme(settings: VisualSettings = VisualSettings(), content: @Composabl
         ),
         typography = SphereTypography,
         shapes = Shapes(
-            small = RoundedCornerShape(4.dp),
-            medium = androidx.compose.foundation.shape.CutCornerShape(12.dp),
-            large = androidx.compose.foundation.shape.CutCornerShape(20.dp),
+            small = settings.surfaceShape(8, true),
+            medium = settings.surfaceShape(16, true),
+            large = settings.surfaceShape(24, true),
         ),
     ) {
         CompositionLocalProvider(

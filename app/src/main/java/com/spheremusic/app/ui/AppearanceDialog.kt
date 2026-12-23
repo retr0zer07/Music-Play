@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,12 +51,24 @@ fun AppearanceDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.appearance), fontWeight = FontWeight.Bold) },
         containerColor = SphereSurface,
-        shape = RoundedCornerShape(28.dp),
+        shape = settings.surfaceShape(28, true),
         text = {
             Column(
                 Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                AppearanceSection {
+                    Text(stringResource(R.string.surface_style), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SurfaceStyle.entries.forEach { style ->
+                            SurfaceStyleCard(
+                                style = style,
+                                selected = settings.surfaceStyle == style,
+                                modifier = Modifier.weight(1f),
+                            ) { onChange(settings.copy(surfaceStyle = style)) }
+                        }
+                    }
+                }
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_color), style = MaterialTheme.typography.labelLarge)
                     LazyRow(
@@ -112,8 +125,9 @@ fun AppearanceDialog(
 
 @Composable
 private fun AppearanceSection(content: @Composable () -> Unit) {
+    val shape = LocalVisualSettings.current.surfaceShape(18)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(shape)
             .background(SphereElevated.copy(alpha = 0.65f)).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = { content() },
@@ -152,8 +166,9 @@ private fun PreferenceSwitch(
     checked: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
+    val shape = LocalVisualSettings.current.surfaceShape(18)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(shape)
             .background(SphereElevated.copy(alpha = 0.65f)).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -163,6 +178,38 @@ private fun PreferenceSwitch(
             Text(stringResource(help), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun SurfaceStyleCard(
+    style: SurfaceStyle,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = if (style == SurfaceStyle.SOFT) RoundedCornerShape(18.dp) else RectangleShape
+    Column(
+        modifier.height(94.dp).clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else SphereSurface)
+            .border(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f), shape)
+            .clickable(onClick = onClick).padding(10.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            repeat(3) {
+                Box(
+                    Modifier.weight(1f).height(26.dp).clip(shape)
+                        .background(if (it == 1) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                )
+            }
+        }
+        Text(
+            style.label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+        )
     }
 }
 

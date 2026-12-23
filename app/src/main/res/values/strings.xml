@@ -149,6 +149,7 @@
     <string name="volume">El volumen se ajusta con los botones del teléfono</string>
     <string name="appearance">Apariencia</string>
     <string name="appearance_color">Color principal</string>
+    <string name="surface_style">Diseño de la interfaz</string>
     <string name="appearance_player">Estilo del reproductor</string>
     <string name="appearance_vinyl">Vinilo</string>
     <string name="appearance_square">Portada</string>
