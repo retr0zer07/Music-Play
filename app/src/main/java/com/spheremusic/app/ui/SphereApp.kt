@@ -49,6 +49,10 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Collections
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -187,12 +191,12 @@ fun SphereApp(
         if (selectedPlaylist != null && playlist == null) selectedPlaylist = null
     }
     val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist) {
-        if (section == 3) {
+        if (section == 2) {
             val byId = state.songs.associateBy { it.id }
             playlist?.songIds?.mapNotNull(byId::get).orEmpty()
         } else state.songOrder.sorted(state.songs.filter {
-            (section != 2 || it.id in state.favorites) &&
-                (section != 1 || selectedAlbum == null || it.albumId == selectedAlbum)
+            (section != 3 || it.id in state.favorites) &&
+                (selectedAlbum == null || it.albumId == selectedAlbum)
         })
     }
     val filtered = remember(collection, search) {
@@ -225,6 +229,31 @@ fun SphereApp(
                     state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
+                    NavigationBar(containerColor = SphereSurface.copy(alpha = 0.96f), tonalElevation = 0.dp) {
+                        val labels = listOf(R.string.home, R.string.explore, R.string.collections, R.string.favorites, R.string.profile)
+                        val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Explore, Icons.Rounded.Collections, Icons.Rounded.FavoriteBorder, Icons.Rounded.Person)
+                        labels.forEachIndexed { index, label ->
+                            NavigationBarItem(
+                                selected = section == index,
+                                onClick = {
+                                    section = index
+                                    selectedAlbum = null
+                                    selectedPlaylist = null
+                                    selectedIds = longArrayOf()
+                                    if (index != 1) search = ""
+                                },
+                                icon = { Icon(icons[index], null) },
+                                label = { Text(stringResource(label), fontSize = 11.sp, maxLines = 1) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = accent,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    indicatorColor = accent.copy(alpha = 0.14f),
+                                    unselectedIconColor = SphereMuted,
+                                    unselectedTextColor = SphereMuted,
+                                ),
+                            )
+                        }
+                    }
                 }
             }
         },
@@ -234,7 +263,18 @@ fun SphereApp(
                 .background(visualSettings.accent.background)
                 .padding(padding).padding(horizontal = 16.dp),
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (section == 0) {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(15.dp)).background(accent), contentAlignment = Alignment.Center) {
+                        Text("S", color = visualSettings.accent.background, fontWeight = FontWeight.Black, fontSize = 22.sp)
+                    }
+                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                        Text(stringResource(R.string.local_playback).uppercase(), color = accent, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
+                        Text(stringResource(R.string.app_name), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    IconButton({ section = 4 }) { Icon(Icons.Rounded.Person, stringResource(R.string.profile)) }
+                }
+            } else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
                 if (permission) IconButton(onLyricsFolder) {
                     Icon(Icons.Rounded.FolderOpen, stringResource(R.string.lyrics_folder), tint = accent)
@@ -260,6 +300,29 @@ fun SphereApp(
                         Text(stringResource(if (denied) R.string.open_settings else R.string.grant_permission))
                     }
                 }
+            } else if (section == 0) {
+                NeonHome(
+                    songs = state.songs,
+                    playlists = state.playlists,
+                    favorites = state.favorites,
+                    onPlay = { song ->
+                        if (state.ready) {
+                            onPlay(state.songs, song, false)
+                            playerOpen = true
+                        }
+                    },
+                    onFavorite = onFavorite,
+                    onExplore = { section = 1 },
+                    onCollections = { section = 2 },
+                )
+            } else if (section == 4) {
+                NeonProfile(
+                    visualSettings,
+                    state.songs.size,
+                    state.favorites.size,
+                    state.playlists.size,
+                    onVisualSettings,
+                )
             } else {
                 TextField(
                     value = search, onValueChange = { search = it },
@@ -279,34 +342,6 @@ fun SphereApp(
                         if (search.isNotEmpty()) IconButton({ search = "" }) { Icon(Icons.Rounded.Close, stringResource(R.string.clear_search)) }
                     },
                 )
-                TabRow(
-                    selectedTabIndex = section,
-                    containerColor = Color.Transparent,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    indicator = {},
-                    divider = {},
-                ) {
-                    listOf(R.string.songs, R.string.albums, R.string.favorites, R.string.playlists).forEachIndexed { index, label ->
-                        Tab(
-                            selected = section == index,
-                            onClick = {
-                                section = index
-                                selectedAlbum = null
-                                selectedPlaylist = null
-                                selectedIds = longArrayOf()
-                            },
-                            selectedContentColor = accent,
-                            unselectedContentColor = SphereMuted,
-                            text = {
-                                Text(
-                                    stringResource(label),
-                                    fontWeight = if (section == index) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 1,
-                                )
-                            },
-                        )
-                    }
-                }
                 Spacer(Modifier.height(8.dp))
                 if (selectedIds.isNotEmpty()) Column {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -330,7 +365,7 @@ fun SphereApp(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if ((section == 1 && selectedAlbum != null) || (section == 3 && playlist != null)) IconButton({
+                    if (section == 2 && playlist != null) IconButton({
                         selectedAlbum = null; selectedPlaylist = null; selectedIds = longArrayOf()
                     }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
@@ -339,9 +374,9 @@ fun SphereApp(
                         Text(
                             when {
                                 selectedAlbum != null -> filtered.firstOrNull()?.album ?: stringResource(R.string.albums)
-                                section == 1 -> stringResource(R.string.albums)
-                                section == 2 -> stringResource(R.string.on_repeat)
-                                section == 3 -> playlist?.name ?: stringResource(R.string.playlists)
+                                section == 1 -> stringResource(R.string.explore)
+                                section == 3 -> stringResource(R.string.on_repeat)
+                                section == 2 -> playlist?.name ?: stringResource(R.string.collections)
                                 else -> stringResource(R.string.songs)
                             },
                             Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge,
@@ -349,15 +384,14 @@ fun SphereApp(
                         )
                         Text(
                             when {
-                                section == 3 && playlist == null -> pluralStringResource(R.plurals.playlist_count, visiblePlaylists.size, visiblePlaylists.size)
-                                section == 1 && selectedAlbum == null -> pluralStringResource(R.plurals.album_count, albums.size, albums.size)
+                                section == 2 && playlist == null -> pluralStringResource(R.plurals.playlist_count, visiblePlaylists.size, visiblePlaylists.size)
                                 else -> pluralStringResource(R.plurals.song_count, filtered.size, filtered.size)
                             },
                             color = SphereMuted, style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (section == 0 || (section == 3 && playlist != null)) IconButton(
+                    if (section == 1 || (section == 2 && playlist != null)) IconButton(
                         onClick = { filtered.randomOrNull()?.let { onPlay(filtered, it, true); playerOpen = true } },
                         enabled = state.ready && filtered.isNotEmpty(),
                         modifier = Modifier.padding(horizontal = 6.dp).clip(visualSettings.surfaceShape(99))
@@ -366,10 +400,10 @@ fun SphereApp(
                         Icon(Icons.Rounded.Shuffle, stringResource(R.string.shuffle_all),
                             tint = if (state.ready && filtered.isNotEmpty()) SphereBackground else SphereMuted)
                     }
-                    if (section == 3) IconButton({
+                    if (section == 2) IconButton({
                         renameTarget = null; createWithSong = null; nameDialog = true
                     }) { Icon(Icons.Rounded.Add, stringResource(R.string.playlist_create)) }
-                    if (section != 3) Box {
+                    if (section != 2) Box {
                         IconButton({ sortOpen = true }) { Icon(Icons.Rounded.Sort, stringResource(R.string.sort)) }
                         DropdownMenu(expanded = sortOpen, onDismissRequest = { sortOpen = false }) {
                             SongOrder.entries.forEach { order ->
@@ -386,7 +420,7 @@ fun SphereApp(
                     if (state.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 when {
-                    section == 3 && playlist == null -> {
+                    section == 2 && playlist == null -> {
                         if (state.playlists.isEmpty()) {
                             EmptyState(R.string.empty_playlists, R.string.empty_playlists_body, Modifier.weight(1f)) {
                                 Button({ renameTarget = null; createWithSong = null; nameDialog = true }) {
@@ -418,19 +452,19 @@ fun SphereApp(
                     filtered.isEmpty() -> EmptyState(
                         when {
                             search.isNotBlank() -> R.string.no_results
-                            section == 2 -> R.string.empty_favorites
-                            section == 3 -> R.string.empty_playlist
+                            section == 3 -> R.string.empty_favorites
+                            section == 2 -> R.string.empty_playlist
                             else -> R.string.empty_title
                         },
                         when {
                             search.isNotBlank() -> R.string.no_results_body
-                            section == 2 -> R.string.empty_favorites_body
-                            section == 3 -> R.string.empty_playlist_body
+                            section == 3 -> R.string.empty_favorites_body
+                            section == 2 -> R.string.empty_playlist_body
                             else -> R.string.empty_body
                         },
                         Modifier.weight(1f),
-                    ) { if (section != 2) OutlinedButton(onRefresh) { Text(stringResource(R.string.refresh)) } }
-                    section == 1 && selectedAlbum == null -> {
+                    ) { if (section != 3) OutlinedButton(onRefresh) { Text(stringResource(R.string.refresh)) } }
+                    false && section == 1 && selectedAlbum == null -> {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(140.dp), modifier = Modifier.weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -488,7 +522,7 @@ fun SphereApp(
         }) { id -> onAddToPlaylist(id, song.id); addSong = null }
     }
     actionsSong?.let { song ->
-        SongActionsDialog(song, section == 3 && playlist?.songIds?.contains(song.id) == true,
+        SongActionsDialog(song, section == 2 && playlist?.songIds?.contains(song.id) == true,
             { actionsSong = null },
             { addSong = song; actionsSong = null },
             { playlist?.let { onRemoveFromPlaylist(it.id, song.id) }; actionsSong = null },

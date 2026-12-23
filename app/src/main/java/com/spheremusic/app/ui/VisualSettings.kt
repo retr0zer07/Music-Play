@@ -27,6 +27,7 @@ enum class AccentStyle(
     ORCHID("Orchid", Color(0xFFDA8CFF), Color(0xFFFF9BCB), Color(0xFF1A0D20)),
     CITRUS("Citrus", Color(0xFFC8FF4D), Color(0xFF58FFD1), Color(0xFF111A08)),
     MONO("Mono", Color(0xFFF1F1F1), Color(0xFFA8A8A8), Color(0xFF111111)),
+    LIME("Lime", Color(0xFFC7FF42), Color(0xFF95D91D), Color(0xFF081007)),
 }
 
 enum class CoverStyle {
@@ -40,10 +41,13 @@ enum class SurfaceStyle(val label: String) {
     EDGE("Sphere Edge"),
 }
 
+enum class DensityStyle { COMFORTABLE, COMPACT }
+
 data class VisualSettings(
     val surfaceStyle: SurfaceStyle = SurfaceStyle.SOFT,
-    val accent: AccentStyle = AccentStyle.SPHERE,
-    val coverStyle: CoverStyle = CoverStyle.VINYL,
+    val accent: AccentStyle = AccentStyle.LIME,
+    val coverStyle: CoverStyle = CoverStyle.SQUARE,
+    val density: DensityStyle = DensityStyle.COMFORTABLE,
     val motion: Boolean = true,
     val atmosphere: Float = 0.72f,
     val lrclibLyrics: Boolean = false,
@@ -63,6 +67,7 @@ class VisualSettingsState internal constructor(
             .putString(KEY_ACCENT, settings.accent.name)
             .putString(KEY_SURFACE_STYLE, settings.surfaceStyle.name)
             .putString(KEY_COVER_STYLE, settings.coverStyle.name)
+            .putString(KEY_DENSITY, settings.density.name)
             .putBoolean(KEY_MOTION, settings.motion)
             .putFloat(KEY_ATMOSPHERE, settings.atmosphere)
             .putBoolean(KEY_LRCLIB_LYRICS, settings.lrclibLyrics)
@@ -76,12 +81,15 @@ fun rememberVisualSettings(): VisualSettingsState {
     val context = LocalContext.current
     return remember(context) {
         val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
-        val accent = preferences.getString(KEY_ACCENT, AccentStyle.SPHERE.name)
+        val accent = preferences.getString(KEY_ACCENT, AccentStyle.LIME.name)
             ?.let { runCatching { AccentStyle.valueOf(it) }.getOrNull() }
-            ?: AccentStyle.SPHERE
-        val coverStyle = preferences.getString(KEY_COVER_STYLE, CoverStyle.VINYL.name)
+            ?: AccentStyle.LIME
+        val coverStyle = preferences.getString(KEY_COVER_STYLE, CoverStyle.SQUARE.name)
             ?.let { runCatching { CoverStyle.valueOf(it) }.getOrNull() }
-            ?: CoverStyle.VINYL
+            ?: CoverStyle.SQUARE
+        val density = preferences.getString(KEY_DENSITY, DensityStyle.COMFORTABLE.name)
+            ?.let { runCatching { DensityStyle.valueOf(it) }.getOrNull() }
+            ?: DensityStyle.COMFORTABLE
         val surfaceStyle = preferences.getString(KEY_SURFACE_STYLE, SurfaceStyle.SOFT.name)
             ?.let { runCatching { SurfaceStyle.valueOf(it) }.getOrNull() }
             ?: SurfaceStyle.SOFT
@@ -91,6 +99,7 @@ fun rememberVisualSettings(): VisualSettingsState {
                 accent = accent,
                 surfaceStyle = surfaceStyle,
                 coverStyle = coverStyle,
+                density = density,
                 motion = preferences.getBoolean(KEY_MOTION, true),
                 atmosphere = preferences.getFloat(KEY_ATMOSPHERE, 0.72f).coerceIn(0f, 1f),
                 lrclibLyrics = preferences.getBoolean(KEY_LRCLIB_LYRICS, false),
@@ -103,6 +112,7 @@ fun rememberVisualSettings(): VisualSettingsState {
 private const val PREFERENCES_NAME = "sphere_appearance"
 private const val KEY_ACCENT = "accent"
 private const val KEY_COVER_STYLE = "cover_style"
+private const val KEY_DENSITY = "density"
 private const val KEY_SURFACE_STYLE = "surface_style"
 private const val KEY_MOTION = "motion"
 private const val KEY_ATMOSPHERE = "atmosphere"
