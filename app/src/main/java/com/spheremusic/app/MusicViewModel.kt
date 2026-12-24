@@ -211,6 +211,15 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
         mutableState.update { it.copy(songOrder = order) }
     }
 
+    fun setSongStyle(song: Song, style: String?) {
+        repository.saveSongStyle(song.id, style)
+        mutableState.update { current ->
+            current.copy(songs = current.songs.map {
+                if (it.id == song.id) it.copy(genre = style.orEmpty()) else it
+            })
+        }
+    }
+
     fun setLyricsFolder(uri: Uri) {
         viewModelScope.launch {
             try {

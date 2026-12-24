@@ -152,6 +152,9 @@
     <string name="settings_summary">Apariencia, movimiento, metadatos y letras online.</string>
     <string name="settings_open">Abrir configuración</string>
     <string name="settings_online_content">Contenido online</string>
+    <string name="style_edit">Cambiar estilo</string>
+    <string name="style_edit_help">Escribe Pop, Rock, Electrónica o cualquier estilo personalizado. Esta clasificación se guarda solo en Sphere y no modifica el archivo.</string>
+    <string name="style_name">Estilo musical</string>
     <string name="appearance_color">Color principal</string>
     <string name="surface_style">Diseño de la interfaz</string>
     <string name="appearance_player">Estilo del reproductor</string>

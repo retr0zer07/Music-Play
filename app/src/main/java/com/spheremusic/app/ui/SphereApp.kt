@@ -61,9 +61,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.OutlinedButton
@@ -146,6 +143,7 @@ fun SphereApp(
     onLinkLyrics: (Song) -> Unit,
     onQueueMove: (Long, Long) -> Unit,
     onSongOrder: (SongOrder) -> Unit,
+    onSongStyle: (Song, String?) -> Unit = { _, _ -> },
     onLyricsFolder: () -> Unit,
     onCreatePlaylist: (String, Long?) -> Unit,
     onRenamePlaylist: (String, String) -> Unit,
@@ -186,6 +184,8 @@ fun SphereApp(
     var playlistMenu by remember { mutableStateOf<Playlist?>(null) }
     var deletePlaylist by remember { mutableStateOf<Playlist?>(null) }
     var actionsSong by remember { mutableStateOf<Song?>(null) }
+    var styleSong by remember { mutableStateOf<Song?>(null) }
+    var styleText by rememberSaveable { mutableStateOf("") }
     var addSong by remember { mutableStateOf<Song?>(null) }
     var createWithSong by rememberSaveable { mutableStateOf<Long?>(null) }
     var deleteSong by remember { mutableStateOf<Song?>(null) }
@@ -262,45 +262,53 @@ fun SphereApp(
                     if (!(section == 1 && exploreStreaming)) state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
-                    NavigationBar(
-                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
                             .clip(visualSettings.surfaceShape(20))
-                            .border(1.dp, accent.copy(alpha = 0.16f), visualSettings.surfaceShape(20)),
-                        containerColor = navigationBackground.copy(alpha = 0.98f),
-                        tonalElevation = 0.dp,
+                            .border(1.dp, accent.copy(alpha = 0.16f), visualSettings.surfaceShape(20))
+                            .background(navigationBackground.copy(alpha = 0.98f))
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         val labels = listOf(R.string.home, R.string.explore, R.string.collections, R.string.favorites, R.string.profile)
                         val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Explore, Icons.Rounded.Collections, Icons.Rounded.FavoriteBorder, Icons.Rounded.Person)
                         labels.forEachIndexed { index, label ->
-                            NavigationBarItem(
-                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
-                                selected = section == index,
-                                alwaysShowLabel = true,
-                                onClick = {
+                            val selected = section == index
+                            Column(
+                                modifier = Modifier.weight(1f)
+                                    .clip(visualSettings.surfaceShape(16))
+                                    .clickable {
                                     section = index
                                     selectedAlbum = null
                                     selectedPlaylist = null
                                     selectedIds = longArrayOf()
                                     selectedStyle = null
                                     if (index != 1) search = ""
-                                },
-                                icon = { Icon(icons[index], null) },
-                                label = {
-                                    Text(
-                                        stringResource(label),
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                    }
+                                    .padding(top = 5.dp, bottom = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(
+                                    Modifier.width(56.dp).height(32.dp)
+                                        .clip(visualSettings.surfaceShape(15))
+                                        .background(if (selected) accent else Color.Transparent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        icons[index],
+                                        null,
+                                        tint = if (selected) visualSettings.accent.background else navigationMuted,
                                     )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = visualSettings.accent.background,
-                                    selectedTextColor = accent,
-                                    indicatorColor = accent,
-                                    unselectedIconColor = navigationMuted,
-                                    unselectedTextColor = navigationMuted,
-                                ),
-                            )
+                                }
+                                Text(
+                                    stringResource(label),
+                                    Modifier.padding(top = 2.dp),
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (selected) accent else navigationMuted,
+                                )
+                            }
                         }
                     }
                 }
@@ -639,7 +647,41 @@ fun SphereApp(
             { onPlayNext(song); actionsSong = null },
             { onShare(song); actionsSong = null },
             { selectSong(song); actionsSong = null; playerOpen = false },
+            { styleText = musicStyle(song.genre); styleSong = song; actionsSong = null },
             canPlayNext = song.id != state.current?.id,
+        )
+    }
+    styleSong?.let { song ->
+        AlertDialog(
+            onDismissRequest = { styleSong = null },
+            title = { Text(stringResource(R.string.style_edit)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text(
+                        stringResource(R.string.style_edit_help),
+                        color = SphereMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    TextField(
+                        value = styleText,
+                        onValueChange = { styleText = it.take(40) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.style_name)) },
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = styleText.trim().isNotEmpty(),
+                    onClick = {
+                        onSongStyle(song, styleText)
+                        styleSong = null
+                    },
+                ) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { styleSong = null }) { Text(stringResource(R.string.cancel)) }
+            },
         )
     }
     playlistMenu?.let { item ->

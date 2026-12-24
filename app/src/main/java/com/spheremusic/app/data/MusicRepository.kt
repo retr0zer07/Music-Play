@@ -134,11 +134,18 @@ class MusicRepository(private val context: Context) {
                     it.getString(6).orEmpty(), it.getLong(7),
                     if (Build.VERSION.SDK_INT >= 29) it.getString(8).orEmpty() else "",
                     if (Build.VERSION.SDK_INT >= 29) it.getString(9).orEmpty() else "",
-                    if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
+                    preferences.getString("style_${id}", null)
+                        ?: if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
                 )
             }
         }
         result
+    }
+
+    fun saveSongStyle(songId: Long, style: String?) {
+        preferences.edit().apply {
+            if (style.isNullOrBlank()) remove("style_$songId") else putString("style_$songId", style.trim())
+        }.apply()
     }
 
     suspend fun lyrics(song: Song): Lyrics? = withContext(Dispatchers.IO) {

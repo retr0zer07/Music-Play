@@ -198,6 +198,7 @@ class MainActivity : ComponentActivity() {
                     onQueuePlay = model::playQueue,
                     onQueueMove = model::moveQueue,
                     onSongOrder = model::setSongOrder,
+                    onSongStyle = model::setSongStyle,
                     onLyricsFolder = { selectLyricsFolder.launch(state.lyricsFolder?.let(Uri::parse)) },
                     onSearchLyrics = { song ->
                         val uri = Uri.Builder().scheme("https").authority("www.google.com").path("search")

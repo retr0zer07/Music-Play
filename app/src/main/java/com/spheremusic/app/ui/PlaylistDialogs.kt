@@ -58,6 +58,7 @@ fun SongActionsDialog(
     onPlayNext: () -> Unit = {},
     onShare: () -> Unit = {},
     onSelect: () -> Unit = {},
+    onStyle: () -> Unit = {},
     canPlayNext: Boolean = true,
 ) {
     AlertDialog(
@@ -68,6 +69,7 @@ fun SongActionsDialog(
                 if (canPlayNext) TextButton(onPlayNext) { Text(stringResource(R.string.play_next)) }
                 TextButton(onShare) { Text(stringResource(R.string.share_song)) }
                 TextButton(onSelect) { Text(stringResource(R.string.select_songs)) }
+                TextButton(onStyle) { Text(stringResource(R.string.style_edit)) }
                 TextButton(onAdd) { Text(stringResource(R.string.playlist_add)) }
                 if (inPlaylist) TextButton(onRemove) { Text(stringResource(R.string.playlist_remove_song)) }
                 TextButton(onLinkLyrics) { Text(stringResource(R.string.link_lyrics)) }
