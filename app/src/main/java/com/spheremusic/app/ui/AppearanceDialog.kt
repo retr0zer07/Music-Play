@@ -6,26 +6,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,22 +48,48 @@ import com.spheremusic.app.R
 import com.spheremusic.app.data.Song
 
 @Composable
-fun AppearanceDialog(
+fun SettingsScreen(
     settings: VisualSettings,
     previewSong: Song? = null,
+    songCount: Int,
+    favoriteCount: Int,
+    playlistCount: Int,
     onChange: (VisualSettings) -> Unit,
-    onDismiss: () -> Unit,
+    onBack: () -> Unit,
+    onProfile: () -> Unit,
+    onRefresh: () -> Unit,
+    onLyricsFolder: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
-        containerColor = SphereSurface,
-        shape = settings.surfaceShape(28, true),
-        text = {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
+    Column(Modifier.fillMaxSize().background(settings.accent.background)) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onBack) {
+                Icon(Icons.Rounded.ArrowBack, stringResource(R.string.back))
+            }
+            Icon(Icons.Rounded.Settings, null, Modifier.padding(start = 8.dp), tint = settings.accent.primary)
+            Text(
+                stringResource(R.string.settings_title),
+                Modifier.weight(1f).padding(start = 11.dp),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.ExtraBold,
+            )
+        }
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                Text(
+                    stringResource(R.string.settings_section_appearance),
+                    color = settings.accent.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
                 AppearanceSection {
                     Text(stringResource(R.string.surface_style), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -69,6 +102,8 @@ fun AppearanceDialog(
                         }
                     }
                 }
+            }
+            item {
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_color), style = MaterialTheme.typography.labelLarge)
                     LazyRow(
@@ -82,6 +117,8 @@ fun AppearanceDialog(
                         }
                     }
                 }
+            }
+            item {
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_player), style = MaterialTheme.typography.labelLarge)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -94,6 +131,8 @@ fun AppearanceDialog(
                         }
                     }
                 }
+            }
+            item {
                 AppearanceSection {
                     Text(stringResource(R.string.density), style = MaterialTheme.typography.labelLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -106,6 +145,8 @@ fun AppearanceDialog(
                         }
                     }
                 }
+            }
+            item {
                 AppearanceSection {
                     Text(stringResource(R.string.appearance_atmosphere), style = MaterialTheme.typography.labelLarge)
                     Slider(
@@ -114,11 +155,65 @@ fun AppearanceDialog(
                         valueRange = 0.15f..1f,
                     )
                 }
+            }
+            item {
                 PreferenceSwitch(
                     title = R.string.appearance_motion,
                     help = R.string.appearance_motion_help,
                     checked = settings.motion,
                 ) { onChange(settings.copy(motion = it)) }
+            }
+            item {
+                Text(
+                    stringResource(R.string.settings_section_library),
+                    color = settings.accent.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Refresh,
+                    R.string.settings_refresh_library,
+                    R.string.settings_refresh_library_help,
+                    onRefresh,
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.FolderOpen,
+                    R.string.lyrics_folder,
+                    R.string.lyrics_auto_help,
+                    onLyricsFolder,
+                )
+            }
+            item {
+                Text(
+                    stringResource(R.string.settings_section_account),
+                    color = settings.accent.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Person,
+                    R.string.settings_edit_profile,
+                    R.string.settings_profile_summary,
+                    onProfile,
+                    trailing = "$songCount · $favoriteCount · $playlistCount",
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Info,
+                    R.string.app_name,
+                    R.string.app_update_current,
+                    onClick = {},
+                    trailing = com.spheremusic.app.BuildConfig.VERSION_NAME,
+                )
+            }
+            item {
                 Text(
                     stringResource(R.string.settings_online_content),
                     Modifier.padding(top = 4.dp),
@@ -126,20 +221,50 @@ fun AppearanceDialog(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                 )
+            }
+            item {
                 PreferenceSwitch(
                     title = R.string.online_metadata,
                     help = R.string.online_metadata_help,
                     checked = settings.onlineMetadata,
                 ) { onChange(settings.copy(onlineMetadata = it)) }
+            }
+            item {
                 PreferenceSwitch(
                     title = R.string.lrclib_lyrics,
                     help = R.string.lrclib_lyrics_help,
                     checked = settings.lrclibLyrics,
                 ) { onChange(settings.copy(lrclibLyrics = it)) }
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.done)) } },
-    )
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: Int,
+    help: Int,
+    onClick: () -> Unit,
+    trailing: String? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(LocalVisualSettings.current.surfaceShape(18))
+            .background(SphereElevated.copy(alpha = 0.65f))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f).padding(start = 13.dp)) {
+            Text(stringResource(title), fontWeight = FontWeight.SemiBold)
+            Text(stringResource(help), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
+        }
+        trailing?.let {
+            Text(it, color = SphereMuted, style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }
 
 @Composable

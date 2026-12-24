@@ -26,6 +26,9 @@ data class ProfileSnapshot(
         .fold(0L) { total, track -> total + track.listenedMs }
         .maxByOrNull(Map.Entry<String, Long>::value)
         ?.key
+    val rankedTracks: List<ProfileTrackStat> = tracks
+        .sortedByDescending(ProfileTrackStat::listenedMs)
+        .take(100)
 }
 
 class ProfileStore(private val context: Context) {

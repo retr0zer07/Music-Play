@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -71,6 +72,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
@@ -80,6 +82,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
@@ -249,8 +252,10 @@ fun SphereApp(
     LaunchedEffect(state.playlists, selectedPlaylist) {
         if (selectedPlaylist != null && playlist == null) selectedPlaylist = null
     }
-    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist, selectedStyle) {
-        if (section == 2) {
+    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist, selectedStyle, exploreStreaming) {
+        if (section == 1 && exploreStreaming) {
+            emptyList()
+        } else if (section == 2) {
             val byId = state.songs.associateBy { it.id }
             playlist?.songIds?.mapNotNull(byId::get).orEmpty()
         } else state.songOrder.sorted(state.songs.filter {
@@ -277,7 +282,7 @@ fun SphereApp(
     }
     val savedStyles = remember(state.songs) {
         state.songs.map { musicStyle(it.genre) }
-            .filterNot { it == "Tus favoritos" }
+            .filterNot { it == "Sin clasificar" }
             .distinctBy(String::lowercase)
             .sortedBy(String::lowercase)
     }
@@ -290,7 +295,7 @@ fun SphereApp(
         contentColor = MaterialTheme.colorScheme.onSurface,
         snackbarHost = { if (!playerOpen) SnackbarHost(snackbar) },
         bottomBar = {
-            if (permission) {
+            if (permission && !appearanceOpen) {
                 Column {
                     if (!(section == 1 && exploreStreaming)) state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
@@ -348,7 +353,20 @@ fun SphereApp(
             }
         },
     ) { padding ->
-        Column(
+        if (appearanceOpen) {
+            SettingsScreen(
+                visualSettings,
+                state.current ?: state.songs.firstOrNull(),
+                state.songs.size,
+                state.favorites.size,
+                state.playlists.size,
+                onVisualSettings,
+                { appearanceOpen = false },
+                { section = 4; appearanceOpen = false },
+                onRefresh,
+                onLyricsFolder,
+            )
+        } else Column(
             Modifier.fillMaxSize()
                 .background(visualSettings.accent.background)
                 .padding(padding).padding(horizontal = 16.dp),
@@ -375,6 +393,9 @@ fun SphereApp(
                             Icon(Icons.Rounded.Person, stringResource(R.string.profile))
                         }
                     }
+                    IconButton({ appearanceOpen = true }) {
+                        Icon(Icons.Rounded.Settings, stringResource(R.string.settings_title), tint = accent)
+                    }
                 }
             } else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -383,6 +404,9 @@ fun SphereApp(
                 }
                 if (permission) IconButton(onRefresh, enabled = !state.loading) {
                     Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = SphereMuted)
+                }
+                IconButton({ appearanceOpen = true }) {
+                    Icon(Icons.Rounded.Settings, stringResource(R.string.settings_title), tint = accent)
                 }
             }
             if (!permission) {
@@ -432,19 +456,21 @@ fun SphereApp(
                     onLocal = { exploreStreaming = false },
                     onStreaming = { exploreStreaming = true },
                 )
-                Box(
-                    Modifier.weight(1f).fillMaxSize()
-                        .background(visualSettings.accent.background),
-                ) {
-                    OnlineExplore(
-                        onPreview = { track ->
-                            previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))
-                            previewPlayer.prepare()
-                            previewPlayer.play()
-                            previewTrack = track
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                key("streaming-exclusive") {
+                    Surface(
+                        modifier = Modifier.weight(1f).fillMaxSize(),
+                        color = visualSettings.accent.background,
+                    ) {
+                        OnlineExplore(
+                            onPreview = { track ->
+                                previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))
+                                previewPlayer.prepare()
+                                previewPlayer.play()
+                                previewTrack = track
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             } else {
                 if (section == 1) {
@@ -781,11 +807,6 @@ fun SphereApp(
         }) { Text(stringResource(R.string.delete)) } },
         dismissButton = { TextButton({ batchDelete = false }) { Text(stringResource(R.string.cancel)) } },
     )
-    if (appearanceOpen) {
-        AppearanceDialog(visualSettings, state.current ?: state.songs.firstOrNull(), onVisualSettings) {
-            appearanceOpen = false
-        }
-    }
 }
 
 @Composable

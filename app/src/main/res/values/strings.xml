@@ -152,6 +152,13 @@
     <string name="settings_summary">Apariencia, movimiento, metadatos y letras online.</string>
     <string name="settings_open">Abrir configuración</string>
     <string name="settings_online_content">Contenido online</string>
+    <string name="settings_section_appearance">Apariencia y reproducción</string>
+    <string name="settings_section_library">Biblioteca</string>
+    <string name="settings_section_account">Cuenta y aplicación</string>
+    <string name="settings_refresh_library">Actualizar biblioteca</string>
+    <string name="settings_refresh_library_help">Vuelve a leer música, géneros y portadas del teléfono.</string>
+    <string name="settings_edit_profile">Editar perfil</string>
+    <string name="settings_profile_summary">Nombre, foto y tarjeta musical Wrapped.</string>
     <string name="style_edit">Cambiar estilo</string>
     <string name="style_edit_help">Escribe Pop, Rock, Electrónica o cualquier estilo personalizado. Esta clasificación se guarda solo en Sphere y no modifica el archivo.</string>
     <string name="style_name">Estilo musical</string>
@@ -222,6 +229,8 @@
     <string name="profile_less_than_minute">&lt; 1 min</string>
     <string name="profile_top_song">Canción más escuchada</string>
     <string name="profile_top_artist">Artista favorito</string>
+    <string name="profile_top_100">Tus 100 más escuchadas</string>
+    <string name="profile_rank_empty">Reproduce música para empezar a construir tu ranking personal.</string>
     <string name="profile_no_data">Aún por descubrir</string>
     <string name="app_update_title">Actualizaciones</string>
     <string name="app_version">Versión %1$s</string>

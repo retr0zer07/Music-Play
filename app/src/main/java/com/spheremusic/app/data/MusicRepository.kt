@@ -1,5 +1,6 @@
 package com.spheremusic.app.data
 
+import android.media.MediaMetadataRetriever
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
@@ -135,11 +136,35 @@ class MusicRepository(private val context: Context) {
                     if (Build.VERSION.SDK_INT >= 29) it.getString(8).orEmpty() else "",
                     if (Build.VERSION.SDK_INT >= 29) it.getString(9).orEmpty() else "",
                     preferences.getString("style_${id}", null)
-                        ?: if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
+                        ?: preferences.getString("genre_${id}", null)
+                        ?: resolveGenre(
+                            if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
+                            id,
+                            ContentUris.withAppendedId(collection, id),
+                        ),
                 )
             }
         }
         result
+    }
+
+    private fun resolveGenre(mediaStoreGenre: String, songId: Long, uri: Uri): String {
+        if (mediaStoreGenre.isNotBlank() && mediaStoreGenre != "<unknown>") {
+            return mediaStoreGenre
+        }
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty()
+                .also { genre ->
+                    if (genre.isNotBlank()) preferences.edit().putString("genre_$songId", genre).apply()
+                }
+        } catch (error: RuntimeException) {
+            android.util.Log.d("SphereMusic", "Cannot read embedded genre for $uri", error)
+            ""
+        } finally {
+            retriever.release()
+        }
     }
 
     fun saveSongStyle(songId: Long, style: String?) {

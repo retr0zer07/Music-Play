@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,9 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -104,6 +108,7 @@ internal fun NeonProfile(
     var downloadedApk by remember { mutableStateOf<File?>(null) }
     var updatePermissionIntent by remember { mutableStateOf<Intent?>(null) }
     var updateMessage by remember { mutableStateOf<Int?>(null) }
+    var listeningRanking by remember { mutableStateOf(false) }
     val unknownSources = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         downloadedApk?.let { apk ->
             updatePermissionIntent = null
@@ -149,6 +154,7 @@ internal fun NeonProfile(
                     name = profile.name
                     editName = true
                 },
+                { listeningRanking = true },
             )
             if (photoError) {
                 Text(
@@ -281,7 +287,7 @@ internal fun NeonProfile(
                     Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.settings_summary), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.settings_open), tint = settings.accent.primary)
+                Icon(Icons.Rounded.Settings, stringResource(R.string.settings_open), tint = settings.accent.primary)
             }
         }
     }
@@ -309,6 +315,48 @@ internal fun NeonProfile(
             },
             dismissButton = {
                 TextButton(onClick = { editName = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+    if (listeningRanking) {
+        AlertDialog(
+            onDismissRequest = { listeningRanking = false },
+            modifier = Modifier.fillMaxWidth().fillMaxSize(0.88f),
+            title = { Text(stringResource(R.string.profile_top_100)) },
+            text = {
+                if (profile.rankedTracks.isEmpty()) {
+                    EmptyState(R.string.profile_no_data, R.string.profile_rank_empty)
+                } else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(profile.rankedTracks, key = { _, track -> track.songId }) { index, track ->
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(Color.White.copy(alpha = 0.045f))
+                                .padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${index + 1}",
+                                Modifier.width(30.dp),
+                                color = settings.accent.primary,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(track.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(track.artist, color = SphereMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Text(
+                                stringResource(R.string.profile_minutes, track.listenedMs / 60_000),
+                                color = SphereMuted,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { listeningRanking = false }) {
+                    Text(stringResource(R.string.close))
+                }
             },
         )
     }
@@ -455,6 +503,7 @@ private fun ProfileHero(
     settings: VisualSettings,
     onEditPhoto: () -> Unit,
     onEditName: () -> Unit,
+    onOpenRanking: () -> Unit,
 ) {
     val minutes = profile.listenedMs / 60_000
     val listeningLabel = if (profile.listenedMs in 1 until 60_000) stringResource(R.string.profile_less_than_minute)
@@ -487,12 +536,6 @@ private fun ProfileHero(
                         fontWeight = FontWeight.Black,
                     )
                 }
-                Text(
-                    stringResource(R.string.profile_space),
-                    Modifier.padding(top = 15.dp),
-                    color = settings.accent.background.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelLarge,
-                )
             }
         }
         Column(
@@ -522,10 +565,16 @@ private fun ProfileHero(
                 )
                 IconButton(
                     onClick = onEditPhoto,
-                    modifier = Modifier.align(Alignment.BottomEnd).size(30.dp)
-                        .background(settings.accent.primary, CircleShape),
+                    modifier = Modifier.align(Alignment.BottomEnd).size(34.dp)
+                        .background(settings.accent.primary, CircleShape)
+                        .border(2.dp, settings.accent.background, CircleShape),
                 ) {
-                    Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_photo), tint = settings.accent.background)
+                    Icon(
+                        Icons.Rounded.PhotoCamera,
+                        stringResource(R.string.profile_edit_photo),
+                        Modifier.size(16.dp),
+                        tint = settings.accent.background,
+                    )
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -548,7 +597,13 @@ private fun ProfileHero(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f)) {
+                Row(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                        .clickable(onClick = onOpenRanking)
+                        .padding(vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
                     Text(
                         listeningLabel,
                         color = settings.accent.background,
@@ -559,6 +614,12 @@ private fun ProfileHero(
                         stringResource(R.string.profile_listened),
                         color = settings.accent.background.copy(alpha = 0.7f),
                         style = MaterialTheme.typography.labelSmall,
+                    )
+                    }
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        stringResource(R.string.profile_top_100),
+                        tint = settings.accent.background,
                     )
                 }
                 Column(Modifier.weight(1f)) {

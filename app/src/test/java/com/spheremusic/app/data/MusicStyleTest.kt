@@ -10,11 +10,12 @@ class MusicStyleTest {
         assertEquals("Urbano", musicStyle("Hip-Hop/Rap"))
         assertEquals("Electrónica", musicStyle("Deep House"))
         assertEquals("Latino", musicStyle("Reggaeton"))
+        assertEquals("Rock e indie", musicStyle("Metal / Punk"))
     }
 
     @Test
     fun keepsCustomGenresAndFallbackReadable() {
         assertEquals("Folk", musicStyle("folk"))
-        assertEquals("Tus favoritos", musicStyle(""))
+        assertEquals("Sin clasificar", musicStyle(""))
     }
 }

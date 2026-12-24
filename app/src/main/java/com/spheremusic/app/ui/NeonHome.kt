@@ -2,6 +2,7 @@ package com.spheremusic.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,6 +52,9 @@ import com.spheremusic.app.R
 import com.spheremusic.app.data.Playlist
 import com.spheremusic.app.data.Song
 import com.spheremusic.app.data.musicStyle
+import com.spheremusic.app.data.defaultMusicStyles
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 
 @Composable
 internal fun NeonHome(
@@ -60,10 +69,24 @@ internal fun NeonHome(
     onPlaylist: (Playlist) -> Unit,
 ) {
     val visual = LocalVisualSettings.current
-    val featured = songs.firstOrNull()
-    val styles = songs.groupBy { musicStyle(it.genre) }
-        .entries.sortedByDescending { it.value.size }
-        .take(8)
+    val heroSongs = remember(songs) {
+        val withArtwork = songs.filter { it.artworkUri != null }
+        (if (withArtwork.isNotEmpty()) withArtwork else songs).take(12)
+    }
+    var featuredIndex by remember(heroSongs) { mutableIntStateOf(0) }
+    LaunchedEffect(heroSongs, visual.motion) {
+        if (!visual.motion || heroSongs.size < 2) return@LaunchedEffect
+        while (isActive) {
+            delay(8_000)
+            featuredIndex = (featuredIndex + 1) % heroSongs.size
+        }
+    }
+    val featured = heroSongs.getOrNull(featuredIndex)
+    val songsByStyle = songs.groupBy { musicStyle(it.genre) }
+    val customStyles = songsByStyle.keys - defaultMusicStyles.toSet()
+    val styleNames = (defaultMusicStyles + customStyles.sorted())
+        .filter { songsByStyle[it].orEmpty().isNotEmpty() }
+    val styles = styleNames.map { it to songsByStyle[it].orEmpty() }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 20.dp, bottom = 180.dp),
@@ -77,7 +100,12 @@ internal fun NeonHome(
                     .padding(20.dp),
             ) {
                 Box(Modifier.align(Alignment.TopEnd).size(146.dp).rotate(4f).clip(RoundedCornerShape(24.dp))) {
-                    Artwork(featured, Modifier.fillMaxSize(), RoundedCornerShape(24.dp))
+                    Crossfade(
+                        targetState = featured,
+                        label = "hero-artwork",
+                    ) { song ->
+                        Artwork(song, Modifier.fillMaxSize(), RoundedCornerShape(24.dp))
+                    }
                 }
                 Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                     Text(
