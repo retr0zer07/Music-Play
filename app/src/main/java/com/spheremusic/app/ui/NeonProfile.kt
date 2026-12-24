@@ -74,6 +74,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+@Composable
 internal fun NeonProfile(
     settings: VisualSettings,
     songCount: Int,
