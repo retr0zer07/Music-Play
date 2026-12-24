@@ -20,13 +20,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Extension
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -63,6 +63,8 @@ import com.spheremusic.app.BuildConfig
 import com.spheremusic.app.R
 import com.spheremusic.app.data.AppRelease
 import com.spheremusic.app.data.AppUpdater
+import com.spheremusic.app.data.ExtensionRegistry
+import com.spheremusic.app.data.ExtensionRegistryStore
 import com.spheremusic.app.data.ProfileSnapshot
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.UpdateDownloadResult
@@ -78,13 +80,19 @@ internal fun NeonProfile(
     songCount: Int,
     favoriteCount: Int,
     playlistCount: Int,
-    onChange: (VisualSettings) -> Unit,
+    onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val updater = remember(context) { AppUpdater(context.applicationContext) }
     val profileStore = remember(context) { ProfileStore(context) }
+    val extensionStore = remember(context) { ExtensionRegistryStore(context) }
     var profile by remember { mutableStateOf(profileStore.snapshot()) }
+    var extensionRegistry by remember { mutableStateOf(extensionStore.saved()) }
+    var extensionUrl by remember { mutableStateOf(extensionRegistry?.url.orEmpty()) }
+    var extensionDialog by remember { mutableStateOf(false) }
+    var extensionLoading by remember { mutableStateOf(false) }
+    var extensionError by remember { mutableStateOf<Int?>(null) }
     var editName by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(profile.name) }
     var photoError by remember { mutableStateOf(false) }
@@ -235,6 +243,62 @@ internal fun NeonProfile(
                 }
             }
         }
+        item("extensions") {
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.045f)).padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Extension, null, tint = settings.accent.primary)
+                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                        Text(stringResource(R.string.extensions_title), fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(
+                                if (extensionRegistry == null) R.string.extensions_empty
+                                else R.string.extensions_count, extensionRegistry?.extensions?.size ?: 0,
+                            ),
+                            color = SphereMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    TextButton(onClick = {
+                        extensionUrl = extensionRegistry?.url.orEmpty()
+                        extensionError = null
+                        extensionDialog = true
+                    }) {
+                        Text(stringResource(if (extensionRegistry == null) R.string.extensions_add else R.string.extensions_manage))
+                    }
+                }
+                extensionRegistry?.extensions?.forEach { extension ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(extension.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                stringResource(
+                                    if (extension.compatible) R.string.extension_compatible
+                                    else R.string.extension_needs_adapter,
+                                    extension.sourceType.uppercase(),
+                                ),
+                                color = if (extension.compatible) settings.accent.primary else SphereMuted,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                        }
+                        Switch(
+                            checked = extension.enabled,
+                            onCheckedChange = { enabled ->
+                                if (!extension.compatible) return@Switch
+                                extensionStore.setEnabled(extension.id, enabled)
+                                extensionRegistry = extensionStore.saved()
+                            },
+                            enabled = extension.compatible,
+                        )
+                    }
+                }
+            }
+        }
         item("stats") {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 NeonStat(Modifier.weight(1f), songCount, stringResource(R.string.songs))
@@ -242,58 +306,19 @@ internal fun NeonProfile(
                 NeonStat(Modifier.weight(1f), playlistCount, stringResource(R.string.playlists))
             }
         }
-        item("palette") {
-            ProfileTitle(R.string.appearance_color)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(AccentStyle.entries) { accent ->
-                    Box(
-                        Modifier.size(if (settings.accent == accent) 52.dp else 46.dp).clip(RoundedCornerShape(17.dp))
-                            .background(Brush.linearGradient(listOf(accent.primary, accent.secondary, accent.background)))
-                            .border(if (settings.accent == accent) 3.dp else 1.dp, Color.White.copy(alpha = if (settings.accent == accent) 1f else 0.15f), RoundedCornerShape(17.dp))
-                            .clickable { onChange(settings.copy(accent = accent)) },
-                    )
-                }
-            }
-        }
-        item("cover") {
-            ProfileTitle(R.string.appearance_player)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                CoverStyle.entries.forEach { style ->
-                    NeonChoice(
-                        text = stringResource(
-                            when (style) {
-                                CoverStyle.VINYL -> R.string.appearance_vinyl
-                                CoverStyle.SQUARE -> R.string.appearance_square
-                                CoverStyle.FLOATING -> R.string.appearance_floating
-                            },
-                        ),
-                        selected = settings.coverStyle == style,
-                    ) { onChange(settings.copy(coverStyle = style)) }
-                }
-            }
-        }
-        item("density") {
-            ProfileTitle(R.string.density)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                NeonChoice(stringResource(R.string.density_comfortable), settings.density == DensityStyle.COMFORTABLE) {
-                    onChange(settings.copy(density = DensityStyle.COMFORTABLE))
-                }
-                NeonChoice(stringResource(R.string.density_compact), settings.density == DensityStyle.COMPACT) {
-                    onChange(settings.copy(density = DensityStyle.COMPACT))
-                }
-            }
-        }
-        item("motion") {
+        item("settings") {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.045f)).padding(16.dp),
+                    .background(Color.White.copy(alpha = 0.045f))
+                    .clickable(onClick = onSettings)
+                    .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.appearance_motion), fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.appearance_motion_help), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.settings_summary), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(settings.motion, onCheckedChange = { onChange(settings.copy(motion = it)) })
+                Icon(Icons.Rounded.AutoAwesome, stringResource(R.string.settings_open), tint = settings.accent.primary)
             }
         }
     }
@@ -383,6 +408,78 @@ internal fun NeonProfile(
             dismissButton = {
                 TextButton(onClick = { updatePermissionIntent = null }) {
                     Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+    if (extensionDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!extensionLoading) extensionDialog = false },
+            title = { Text(stringResource(R.string.extensions_registry_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.extensions_registry_help), style = MaterialTheme.typography.bodySmall)
+                    TextField(
+                        value = extensionUrl,
+                        onValueChange = { extensionUrl = it },
+                        Modifier.fillMaxWidth().padding(top = 12.dp),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.extensions_registry_url)) },
+                        enabled = !extensionLoading,
+                    )
+                    extensionError?.let {
+                        Text(
+                            stringResource(it),
+                            Modifier.padding(top = 10.dp),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                    if (extensionLoading) {
+                        CircularProgressIndicator(Modifier.padding(top = 14.dp).size(28.dp), strokeWidth = 2.dp)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = extensionUrl.trim().isNotEmpty() && !extensionLoading,
+                    onClick = {
+                        extensionLoading = true
+                        extensionError = null
+                        scope.launch {
+                            try {
+                                extensionRegistry = extensionStore.add(extensionUrl)
+                                extensionDialog = false
+                            } catch (error: IllegalArgumentException) {
+                                extensionError = R.string.extensions_registry_invalid
+                            } catch (error: org.json.JSONException) {
+                                extensionError = R.string.extensions_registry_invalid
+                            } catch (error: SecurityException) {
+                                extensionError = R.string.extensions_registry_error
+                            } catch (error: IOException) {
+                                extensionError = R.string.extensions_registry_error
+                            } finally {
+                                extensionLoading = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.extensions_import)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !extensionLoading, onClick = {
+                    if (extensionRegistry != null) {
+                        extensionStore.remove()
+                        extensionRegistry = null
+                        extensionDialog = false
+                    } else extensionDialog = false
+                }) {
+                    Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp))
+                    Text(
+                        stringResource(
+                            if (extensionRegistry == null) R.string.cancel else R.string.extensions_remove,
+                        ),
+                        Modifier.padding(start = 6.dp),
+                    )
                 }
             },
         )
@@ -483,20 +580,3 @@ private fun NeonStat(modifier: Modifier, count: Int, label: String) {
 }
 
 @Composable
-private fun ProfileTitle(title: Int) {
-    Text(stringResource(title), Modifier.padding(bottom = 9.dp), fontWeight = FontWeight.Bold)
-}
-
-@Composable
-private fun NeonChoice(text: String, selected: Boolean, onClick: () -> Unit) {
-    Text(
-        text,
-        Modifier.clip(RoundedCornerShape(15.dp))
-            .background(if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.045f))
-            .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = 0.08f), RoundedCornerShape(15.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp, vertical = 11.dp),
-        color = if (selected) MaterialTheme.colorScheme.background else SphereMuted,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-    )
-}

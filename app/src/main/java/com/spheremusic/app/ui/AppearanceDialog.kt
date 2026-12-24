@@ -49,7 +49,7 @@ fun AppearanceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.appearance), fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold) },
         containerColor = SphereSurface,
         shape = settings.surfaceShape(28, true),
         text = {
@@ -95,6 +95,18 @@ fun AppearanceDialog(
                     }
                 }
                 AppearanceSection {
+                    Text(stringResource(R.string.density), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        DensityStyle.entries.forEach { density ->
+                            DensityCard(
+                                density = density,
+                                selected = settings.density == density,
+                                modifier = Modifier.weight(1f),
+                            ) { onChange(settings.copy(density = density)) }
+                        }
+                    }
+                }
+                AppearanceSection {
                     Text(stringResource(R.string.appearance_atmosphere), style = MaterialTheme.typography.labelLarge)
                     Slider(
                         value = settings.atmosphere,
@@ -107,6 +119,13 @@ fun AppearanceDialog(
                     help = R.string.appearance_motion_help,
                     checked = settings.motion,
                 ) { onChange(settings.copy(motion = it)) }
+                Text(
+                    stringResource(R.string.settings_online_content),
+                    Modifier.padding(top = 4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
                 PreferenceSwitch(
                     title = R.string.online_metadata,
                     help = R.string.online_metadata_help,
@@ -121,6 +140,36 @@ fun AppearanceDialog(
         },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.done)) } },
     )
+}
+
+@Composable
+private fun DensityCard(
+    density: DensityStyle,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = LocalVisualSettings.current.surfaceShape(16)
+    Column(
+        modifier.height(64.dp).clip(shape)
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else SphereSurface)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f),
+                shape = shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            stringResource(
+                if (density == DensityStyle.COMFORTABLE) R.string.density_comfortable else R.string.density_compact,
+            ),
+            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
+    }
 }
 
 @Composable

@@ -1,7 +1,5 @@
 package com.spheremusic.app.ui
 
-import android.content.Context
-import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,16 +34,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,9 +72,6 @@ internal fun NeonPlayerStage(
     onLyrics: () -> Unit,
     onQueue: () -> Unit,
 ) {
-    val audioManager = LocalContext.current.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    val maxVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
-    val volume = remember { mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)) }
     Column(
         Modifier.fillMaxWidth().heightIn(min = (viewportHeight - 12.dp).coerceAtLeast(0.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -162,16 +153,6 @@ internal fun NeonPlayerStage(
             SimplePlayerAction(Icons.Rounded.Lyrics, stringResource(R.string.lyrics), onLyrics)
             SimplePlayerAction(Icons.Rounded.QueueMusic, stringResource(R.string.queue_short), onQueue)
         }
-        Slider(
-            value = volume.intValue.toFloat(),
-            onValueChange = {
-                volume.intValue = it.toInt()
-                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, volume.intValue, 0)
-            },
-            valueRange = 0f..maxVolume.toFloat(),
-            steps = (maxVolume - 1).coerceAtLeast(0),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
     }
 }
 

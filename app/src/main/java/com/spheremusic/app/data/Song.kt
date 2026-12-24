@@ -17,6 +17,7 @@ data class Song(
     val dateAddedSeconds: Long = 0,
     val relativePath: String = "",
     val volumeName: String = "",
+    val genre: String = "",
 ) {
     fun toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(id.toString())

@@ -7,6 +7,8 @@ data class OnlineTrack(
     val album: String,
     val artworkUrl: String?,
     val previewUrl: String?,
+    val provider: String = "iTunes",
+    val fullTrack: Boolean = false,
 )
 
 object OnlineTrackJson {
@@ -32,6 +34,7 @@ object OnlineTrackJson {
             album = extractJsonString(json, "collectionName").orEmpty(),
             artworkUrl = extractJsonString(json, "artworkUrl100")?.replace("100x100", "600x600"),
             previewUrl = preview,
+            provider = "iTunes",
         )
     }
 

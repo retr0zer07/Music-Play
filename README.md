@@ -105,6 +105,41 @@ Las versiones etiquetadas `v*` también publican el APK en
 descargar un artifact. GitHub aloja el código y el APK, **no ejecuta la app**;
 GitHub Pages no es necesario para una aplicación nativa.
 
+### Registros de extensiones
+
+Desde **Perfil → Extensiones de música** se puede importar un registro JSON
+HTTPS. Los enlaces `github.com/.../blob/...` se convierten automáticamente a
+su URL `raw.githubusercontent.com`. Sphere nunca descarga ni ejecuta paquetes
+JavaScript o `.sflx`; los proveedores que usen esos formatos se muestran como
+requieren un adaptador.
+
+Un proveedor compatible usa un manifiesto sin código:
+
+```json
+{
+  "version": 1,
+  "extensions": [{
+    "id": "mi-proveedor",
+    "display_name": "Mi proveedor",
+    "description": "Música autorizada",
+    "icon_url": "https://music.example/icon.png",
+    "endpoints": {
+      "search": "https://music.example/search",
+      "stream": "https://music.example/stream/{id}",
+      "download": false
+    }
+  }]
+}
+```
+
+El registro se limita a 2 MB y 100 proveedores. Solo se aceptan endpoints HTTPS.
+Las extensiones compatibles pueden habilitarse individualmente; esta versión
+se buscan junto con el catálogo de previews. El endpoint `search` recibe
+`?q=...` y debe devolver `{"results":[{"id":"...","title":"...","artist":"...",
+"album":"...","artworkUrl":"https://...","streamUrl":"https://..."}]}`.
+`streamUrl` puede omitirse si `endpoints.stream` contiene `{id}`. Sphere solo
+acepta resultados y streams HTTPS; no ejecuta código de terceros.
+
 ### Actualizaciones desde la app
 
 En **Perfil → Actualizaciones**, toca **Buscar** para consultar la release

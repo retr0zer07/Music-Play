@@ -48,7 +48,6 @@ import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Home
@@ -114,6 +113,7 @@ import com.spheremusic.app.data.Song
 import com.spheremusic.app.data.SongOrder
 import com.spheremusic.app.data.Playlist
 import com.spheremusic.app.data.ProfileStore
+import com.spheremusic.app.data.musicStyle
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.Flow
 
@@ -195,6 +195,7 @@ fun SphereApp(
     var batchDelete by remember { mutableStateOf(false) }
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     var exploreStreaming by rememberSaveable { mutableStateOf(false) }
+    var selectedStyle by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val profileStore = remember(context) { ProfileStore(context.applicationContext) }
     var profilePhotoUri by remember {
@@ -207,6 +208,7 @@ fun SphereApp(
     val previewPlayer = remember { ExoPlayer.Builder(context).build() }
     LaunchedEffect(section, exploreStreaming) {
         if (section != 1 || !exploreStreaming) previewPlayer.pause()
+        if (section == 1 && exploreStreaming && state.playing) onToggle()
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose(previewPlayer::release)
@@ -220,12 +222,13 @@ fun SphereApp(
     LaunchedEffect(state.playlists, selectedPlaylist) {
         if (selectedPlaylist != null && playlist == null) selectedPlaylist = null
     }
-    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist) {
+    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist, selectedStyle) {
         if (section == 2) {
             val byId = state.songs.associateBy { it.id }
             playlist?.songIds?.mapNotNull(byId::get).orEmpty()
         } else state.songOrder.sorted(state.songs.filter {
             (section != 3 || it.id in state.favorites) &&
+                (section != 1 || selectedStyle == null || musicStyle(it.genre) == selectedStyle) &&
                 (selectedAlbum == null || it.albumId == selectedAlbum)
         })
     }
@@ -256,7 +259,7 @@ fun SphereApp(
         bottomBar = {
             if (permission) {
                 Column {
-                    state.current?.let { song ->
+                    if (!(section == 1 && exploreStreaming)) state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
                     NavigationBar(
@@ -270,16 +273,26 @@ fun SphereApp(
                         val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Explore, Icons.Rounded.Collections, Icons.Rounded.FavoriteBorder, Icons.Rounded.Person)
                         labels.forEachIndexed { index, label ->
                             NavigationBarItem(
+                                modifier = Modifier.padding(horizontal = 3.dp, vertical = 4.dp),
                                 selected = section == index,
+                                alwaysShowLabel = true,
                                 onClick = {
                                     section = index
                                     selectedAlbum = null
                                     selectedPlaylist = null
                                     selectedIds = longArrayOf()
+                                    selectedStyle = null
                                     if (index != 1) search = ""
                                 },
                                 icon = { Icon(icons[index], null) },
-                                label = { Text(stringResource(label), fontSize = 11.sp, maxLines = 1) },
+                                label = {
+                                    Text(
+                                        stringResource(label),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = visualSettings.accent.background,
                                     selectedTextColor = accent,
@@ -327,13 +340,6 @@ fun SphereApp(
                 if (permission) IconButton(onLyricsFolder) {
                     Icon(Icons.Rounded.FolderOpen, stringResource(R.string.lyrics_folder), tint = accent)
                 }
-                IconButton({ appearanceOpen = true }) {
-                    Icon(
-                        Icons.Rounded.Palette,
-                        stringResource(R.string.appearance),
-                        tint = visualSettings.accent.primary,
-                    )
-                }
                 if (permission) IconButton(onRefresh, enabled = !state.loading) {
                     Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh), tint = SphereMuted)
                 }
@@ -360,8 +366,15 @@ fun SphereApp(
                         }
                     },
                     onFavorite = onFavorite,
-                    onExplore = { section = 1 },
-                    onCollections = { section = 2 },
+                    onExplore = { selectedStyle = null; search = ""; exploreStreaming = false; section = 1 },
+                    onStyle = { style -> selectedStyle = style; search = ""; exploreStreaming = false; section = 1 },
+                    onCollections = { selectedPlaylist = null; selectedStyle = null; section = 2 },
+                    onPlaylist = { playlist ->
+                        selectedPlaylist = playlist.id
+                        selectedStyle = null
+                        search = ""
+                        section = 2
+                    },
                 )
             } else if (section == 4) {
                 NeonProfile(
@@ -369,7 +382,7 @@ fun SphereApp(
                     state.songs.size,
                     state.favorites.size,
                     state.playlists.size,
-                    onVisualSettings,
+                    { appearanceOpen = true },
                 )
             } else {
                 if (section == 1) {
@@ -452,7 +465,7 @@ fun SphereApp(
                         Text(
                             when {
                                 selectedAlbum != null -> filtered.firstOrNull()?.album ?: stringResource(R.string.albums)
-                                section == 1 -> stringResource(R.string.explore)
+                                section == 1 -> selectedStyle ?: stringResource(R.string.explore)
                                 section == 3 -> stringResource(R.string.on_repeat)
                                 section == 2 -> playlist?.name ?: stringResource(R.string.collections)
                                 else -> stringResource(R.string.songs)

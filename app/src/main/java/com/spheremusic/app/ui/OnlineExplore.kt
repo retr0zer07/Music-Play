@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.spheremusic.app.R
+import com.spheremusic.app.data.ExtensionMusicClient
+import com.spheremusic.app.data.ExtensionRegistryStore
 import com.spheremusic.app.data.OnlineCatalogClient
 import com.spheremusic.app.data.OnlineTrack
 import java.io.IOException
@@ -56,6 +58,8 @@ internal fun OnlineExplore(
     onPreview: (OnlineTrack) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val extensionStore = remember(context) { ExtensionRegistryStore(context.applicationContext) }
     var query by rememberSaveable { mutableStateOf("") }
     var results by remember { mutableStateOf<List<OnlineTrack>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -69,7 +73,14 @@ internal fun OnlineExplore(
             loading = true
             failed = false
             results = try {
-                OnlineCatalogClient.search(query)
+                val extensions = extensionStore.saved()?.extensions.orEmpty()
+                    .filter { it.enabled && it.compatible }
+                buildList {
+                    addAll(runCatching { OnlineCatalogClient.search(query) }.getOrElse { emptyList() })
+                    extensions.forEach { extension ->
+                        addAll(runCatching { ExtensionMusicClient.search(extension, query) }.getOrElse { emptyList() })
+                    }
+                }
             } catch (error: IOException) {
                 failed = true
                 emptyList()
@@ -136,8 +147,20 @@ private fun OnlineTrackRow(track: OnlineTrack, onPreview: () -> Unit) {
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(track.title, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, color = SphereMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.album, color = SphereMuted.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                "${track.provider} · ${if (track.fullTrack) stringResource(R.string.full_track) else track.album}",
+                color = SphereMuted.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        IconButton(onPreview) { Icon(Icons.Rounded.PlayArrow, stringResource(R.string.play_preview), tint = MaterialTheme.colorScheme.primary) }
+        IconButton(onPreview) {
+            Icon(
+                Icons.Rounded.PlayArrow,
+                stringResource(if (track.fullTrack) R.string.play else R.string.play_preview),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }

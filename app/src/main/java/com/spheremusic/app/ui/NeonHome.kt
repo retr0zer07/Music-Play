@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.spheremusic.app.R
 import com.spheremusic.app.data.Playlist
 import com.spheremusic.app.data.Song
+import com.spheremusic.app.data.musicStyle
 
 @Composable
 internal fun NeonHome(
@@ -54,10 +55,15 @@ internal fun NeonHome(
     onPlay: (Song) -> Unit,
     onFavorite: (Song) -> Unit,
     onExplore: () -> Unit,
+    onStyle: (String) -> Unit,
     onCollections: () -> Unit,
+    onPlaylist: (Playlist) -> Unit,
 ) {
     val visual = LocalVisualSettings.current
     val featured = songs.firstOrNull()
+    val styles = songs.groupBy { musicStyle(it.genre) }
+        .entries.sortedByDescending { it.value.size }
+        .take(8)
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 20.dp, bottom = 180.dp),
@@ -111,8 +117,8 @@ internal fun NeonHome(
         }
         item("recent") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                items(songs.take(10), key = { it.id }) { song ->
-                    NeonTrackCard(song, song.id in favorites, onPlay, onFavorite)
+                items(styles, key = { it.key }) { (style, styleSongs) ->
+                    NeonStyleCard(style, styleSongs) { onStyle(style) }
                 }
             }
         }
@@ -124,7 +130,7 @@ internal fun NeonHome(
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     items(playlists, key = { it.id }) { playlist ->
                         val song = playlist.songIds.firstNotNullOfOrNull(songsById::get)
-                        Column(Modifier.width(150.dp).clickable(onClick = onCollections)) {
+                        Column(Modifier.width(150.dp).clickable { onPlaylist(playlist) }) {
                             Artwork(song, Modifier.fillMaxWidth().aspectRatio(1f), RoundedCornerShape(22.dp))
                             Text(playlist.name, Modifier.padding(top = 8.dp), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
@@ -133,6 +139,7 @@ internal fun NeonHome(
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
+
                     }
                 }
             }
@@ -155,6 +162,46 @@ internal fun NeonHome(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NeonStyleCard(
+    style: String,
+    songs: List<Song>,
+    onClick: () -> Unit,
+) {
+    val width = if (LocalVisualSettings.current.density == DensityStyle.COMPACT) 126.dp else 140.dp
+    Column(
+        Modifier.width(width).clip(RoundedCornerShape(20.dp))
+            .background(Color.White.copy(alpha = 0.045f))
+            .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(20.dp))
+            .clickable(onClick = onClick)
+            .padding(9.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+            Artwork(songs.firstOrNull(), Modifier.fillMaxSize(), RoundedCornerShape(16.dp))
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(7.dp)
+                    .clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    songs.size.toString(),
+                    color = MaterialTheme.colorScheme.background,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        Text(style, Modifier.padding(top = 9.dp), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            songs.map(Song::artist).distinct().take(2).joinToString(" · "),
+            color = SphereMuted,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

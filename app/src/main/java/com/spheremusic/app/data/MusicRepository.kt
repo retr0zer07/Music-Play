@@ -111,6 +111,8 @@ class MusicRepository(private val context: Context) {
         } else {
             columns += MediaStore.Audio.Media.DATA
         }
+        if (Build.VERSION.SDK_INT >= 30) columns += MediaStore.Audio.Media.GENRE
+        val genreIndex = if (Build.VERSION.SDK_INT >= 30) columns.lastIndex else -1
         val result = mutableListOf<Song>()
         val cursor = context.contentResolver.query(
             collection, columns.toTypedArray(), null, null,
@@ -132,6 +134,7 @@ class MusicRepository(private val context: Context) {
                     it.getString(6).orEmpty(), it.getLong(7),
                     if (Build.VERSION.SDK_INT >= 29) it.getString(8).orEmpty() else "",
                     if (Build.VERSION.SDK_INT >= 29) it.getString(9).orEmpty() else "",
+                    if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
                 )
             }
         }
