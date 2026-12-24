@@ -3,6 +3,7 @@ package com.spheremusic.app.data
 import android.net.Uri
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URLEncoder
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -40,7 +41,7 @@ object ExtensionMusicClient {
             val title = item.optString("title").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val artist = item.optString("artist").takeIf(String::isNotBlank) ?: return@mapNotNull null
             val playbackUrl = item.optString("streamUrl").takeIf(String::isNotBlank)
-                ?: extension.streamUrl?.replace("{id}", Uri.encode(id))
+                ?: extension.streamUrl?.replace("{id}", URLEncoder.encode(id, Charsets.UTF_8.name()))
             if (!ExtensionRegistryParser.isHttpsUrl(playbackUrl.orEmpty())) return@mapNotNull null
             OnlineTrack(
                 id = "${extension.id}:$id",
