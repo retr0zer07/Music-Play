@@ -3,6 +3,7 @@ package com.spheremusic.app.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
@@ -23,12 +24,14 @@ import com.spheremusic.app.MainActivity
 import com.spheremusic.app.R
 import com.spheremusic.app.data.MusicRepository
 import com.spheremusic.app.data.PlaylistStore
+import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.Song
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -36,9 +39,14 @@ class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository by lazy { MusicRepository(this) }
+    private val profileStore by lazy { ProfileStore(this) }
     private val playlistStore by lazy {
         PlaylistStore(getSharedPreferences("sphere_playlists", Context.MODE_PRIVATE))
     }
+    private var listeningItemId: String? = null
+    private var listeningTitle = ""
+    private var listeningArtist = ""
+    private var pendingListeningMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -54,6 +62,17 @@ class PlaybackService : MediaLibraryService() {
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 EqualizerControl.attach(audioSessionId)
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                flushListening()
+                listeningItemId = mediaItem?.mediaId
+                listeningTitle = mediaItem?.mediaMetadata?.title?.toString().orEmpty()
+                listeningArtist = mediaItem?.mediaMetadata?.artist?.toString().orEmpty()
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) flushListening()
             }
         })
         EqualizerControl.attach(player.audioSessionId)
@@ -77,6 +96,32 @@ class PlaybackService : MediaLibraryService() {
         session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .setSessionActivity(activity)
             .build()
+        serviceScope.launch {
+            var previousTick = SystemClock.elapsedRealtime()
+            while (true) {
+                delay(1_000)
+                val now = SystemClock.elapsedRealtime()
+                val elapsed = (now - previousTick).coerceIn(0, 5_000)
+                previousTick = now
+                if (player.isPlaying) {
+                    if (listeningItemId == null) {
+                        listeningItemId = player.currentMediaItem?.mediaId
+                        listeningTitle = player.currentMediaItem?.mediaMetadata?.title?.toString().orEmpty()
+                        listeningArtist = player.currentMediaItem?.mediaMetadata?.artist?.toString().orEmpty()
+                    }
+                    pendingListeningMs += elapsed
+                    if (pendingListeningMs >= 5_000) flushListening()
+                }
+            }
+        }
+    }
+
+    private fun flushListening() {
+        val songId = listeningItemId
+        if (songId != null && pendingListeningMs > 0) {
+            profileStore.recordListening(songId, listeningTitle, listeningArtist, pendingListeningMs)
+        }
+        pendingListeningMs = 0
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -228,6 +273,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        flushListening()
         EqualizerControl.release()
         session?.run {
             player.release()

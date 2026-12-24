@@ -12,8 +12,8 @@ android {
         applicationId = "com.spheremusic.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1.8"
+        versionCode = 10
+        versionName = "0.1.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val spotifyClientId = providers.gradleProperty("SPOTIFY_CLIENT_ID")
             .orElse(providers.environmentVariable("SPOTIFY_CLIENT_ID"))
@@ -22,9 +22,37 @@ android {
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
     }
 
+    val releaseKeystore = providers.environmentVariable("SPHERE_KEYSTORE_PATH").orNull
+    val releaseStorePassword = providers.environmentVariable("SPHERE_KEYSTORE_PASSWORD").orNull
+    val releaseKeyAlias = providers.environmentVariable("SPHERE_KEY_ALIAS").orNull
+    val releaseKeyPassword = providers.environmentVariable("SPHERE_KEY_PASSWORD").orNull
+    signingConfigs {
+        if (
+            releaseKeystore != null &&
+            releaseStorePassword != null &&
+            releaseKeyAlias != null &&
+            releaseKeyPassword != null
+        ) {
+            create("stableRelease") {
+                storeFile = file(releaseKeystore)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (
+                releaseKeystore != null &&
+                releaseStorePassword != null &&
+                releaseKeyAlias != null &&
+                releaseKeyPassword != null
+            ) {
+                signingConfig = signingConfigs.getByName("stableRelease")
+            }
         }
     }
     compileOptions {

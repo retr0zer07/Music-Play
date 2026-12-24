@@ -105,6 +105,31 @@ Las versiones etiquetadas `v*` también publican el APK en
 descargar un artifact. GitHub aloja el código y el APK, **no ejecuta la app**;
 GitHub Pages no es necesario para una aplicación nativa.
 
+### Actualizaciones desde la app
+
+En **Perfil → Actualizaciones**, toca **Buscar** para consultar la release
+estable más reciente de este repositorio. Si hay una versión nueva, la app
+descarga el APK y abre el instalador de Android. Las preferencias, favoritos,
+playlists y estadísticas se conservan. La primera vez Android puede pedir que
+autorices a Sphere Music a instalar aplicaciones.
+
+Las actualizaciones solamente funcionan entre APK firmados con la misma clave.
+Los APK de desarrollo descargados desde Actions usan una clave de depuración y
+no se pueden actualizar sobre un APK de release estable. La primera transición
+desde una versión de depuración requiere instalar el release estable una vez;
+las versiones posteriores se actualizan sin desinstalar.
+
+Para publicar releases, el repositorio necesita una única keystore guardada como
+secrets de GitHub Actions:
+
+- `SPHERE_KEYSTORE_BASE64`: contenido Base64 de la keystore.
+- `SPHERE_KEYSTORE_PASSWORD`: contraseña del almacén.
+- `SPHERE_KEY_ALIAS`: alias de la clave.
+- `SPHERE_KEY_PASSWORD`: contraseña de la clave.
+
+La misma keystore debe reutilizarse en todos los tags `v*`. Cambiarla obliga a
+Android a tratar el APK como otra aplicación y rompería las actualizaciones.
+
 ### Archivos que aparecen en la biblioteca
 
 La biblioteca incluye el audio indexado por Android en almacenamiento
