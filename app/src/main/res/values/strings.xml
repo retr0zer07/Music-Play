@@ -218,6 +218,8 @@
     <string name="density_comfortable">Cómoda</string>
     <string name="density_compact">Compacta</string>
     <string name="online_search_hint">Buscar música online</string>
+    <string name="explore_local">En tu dispositivo</string>
+    <string name="explore_streaming">Streaming</string>
     <string name="online_explore">Explora música</string>
     <string name="online_explore_body">Busca una canción o artista para escuchar previews autorizados de 30 segundos.</string>
     <string name="online_error">No se pudo buscar ahora</string>

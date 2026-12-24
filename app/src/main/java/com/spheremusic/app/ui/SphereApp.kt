@@ -1,5 +1,7 @@
 package com.spheremusic.app.ui
 
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -84,14 +86,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.res.pluralStringResource
@@ -110,6 +113,8 @@ import com.spheremusic.app.R
 import com.spheremusic.app.data.Song
 import com.spheremusic.app.data.SongOrder
 import com.spheremusic.app.data.Playlist
+import com.spheremusic.app.data.ProfileStore
+import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -164,6 +169,12 @@ fun SphereApp(
 ) {
     val accent = visualSettings.accent.primary
     val secondary = visualSettings.accent.secondary
+    val navigationBackground = androidx.compose.ui.graphics.lerp(
+        visualSettings.accent.background,
+        MaterialTheme.colorScheme.surface,
+        0.68f,
+    )
+    val navigationMuted = androidx.compose.ui.graphics.lerp(SphereMuted, secondary, 0.18f)
     var section by rememberSaveable { mutableStateOf(0) }
     var search by rememberSaveable { mutableStateOf("") }
     var selectedAlbum by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -183,9 +194,20 @@ fun SphereApp(
     var batchCreate by remember { mutableStateOf(false) }
     var batchDelete by remember { mutableStateOf(false) }
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+    var exploreStreaming by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    val profileStore = remember(context) { ProfileStore(context.applicationContext) }
+    var profilePhotoUri by remember {
+        mutableStateOf(profileStore.snapshot().photoUri)
+    }
+    LaunchedEffect(section) {
+        if (section == 0) profilePhotoUri = profileStore.snapshot().photoUri
+    }
     var previewTrack by remember { mutableStateOf<com.spheremusic.app.data.OnlineTrack?>(null) }
     val previewPlayer = remember { ExoPlayer.Builder(context).build() }
+    LaunchedEffect(section, exploreStreaming) {
+        if (section != 1 || !exploreStreaming) previewPlayer.pause()
+    }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose(previewPlayer::release)
     }
@@ -237,7 +259,13 @@ fun SphereApp(
                     state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
-                    NavigationBar(containerColor = SphereSurface.copy(alpha = 0.96f), tonalElevation = 0.dp) {
+                    NavigationBar(
+                        modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
+                            .clip(visualSettings.surfaceShape(20))
+                            .border(1.dp, accent.copy(alpha = 0.16f), visualSettings.surfaceShape(20)),
+                        containerColor = navigationBackground.copy(alpha = 0.98f),
+                        tonalElevation = 0.dp,
+                    ) {
                         val labels = listOf(R.string.home, R.string.explore, R.string.collections, R.string.favorites, R.string.profile)
                         val icons = listOf(Icons.Rounded.Home, Icons.Rounded.Explore, Icons.Rounded.Collections, Icons.Rounded.FavoriteBorder, Icons.Rounded.Person)
                         labels.forEachIndexed { index, label ->
@@ -253,11 +281,11 @@ fun SphereApp(
                                 icon = { Icon(icons[index], null) },
                                 label = { Text(stringResource(label), fontSize = 11.sp, maxLines = 1) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = accent,
-                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                    indicatorColor = accent.copy(alpha = 0.14f),
-                                    unselectedIconColor = SphereMuted,
-                                    unselectedTextColor = SphereMuted,
+                                    selectedIconColor = visualSettings.accent.background,
+                                    selectedTextColor = accent,
+                                    indicatorColor = accent,
+                                    unselectedIconColor = navigationMuted,
+                                    unselectedTextColor = navigationMuted,
                                 ),
                             )
                         }
@@ -280,7 +308,19 @@ fun SphereApp(
                         Text(stringResource(R.string.local_playback).uppercase(), color = accent, style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp)
                         Text(stringResource(R.string.app_name), fontSize = 27.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    IconButton({ section = 4 }) { Icon(Icons.Rounded.Person, stringResource(R.string.profile)) }
+                    IconButton({ section = 4 }) {
+                        val photo = profilePhotoUri
+                        if (photo != null) {
+                            Image(
+                                rememberAsyncImagePainter(Uri.parse(photo)),
+                                contentDescription = stringResource(R.string.profile),
+                                modifier = Modifier.size(34.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop,
+                            )
+                        } else {
+                            Icon(Icons.Rounded.Person, stringResource(R.string.profile))
+                        }
+                    }
                 }
             } else Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.app_name), Modifier.weight(1f), fontSize = 28.sp, fontWeight = FontWeight.Bold)
@@ -333,6 +373,25 @@ fun SphereApp(
                 )
             } else {
                 if (section == 1) {
+                    TabRow(
+                        selectedTabIndex = if (exploreStreaming) 1 else 0,
+                        containerColor = Color.Transparent,
+                        contentColor = accent,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    ) {
+                        Tab(
+                            selected = !exploreStreaming,
+                            onClick = { exploreStreaming = false },
+                            text = { Text(stringResource(R.string.explore_local)) },
+                        )
+                        Tab(
+                            selected = exploreStreaming,
+                            onClick = { exploreStreaming = true },
+                            text = { Text(stringResource(R.string.explore_streaming)) },
+                        )
+                    }
+                }
+                if (section == 1 && exploreStreaming) {
                     OnlineExplore(
                         onPreview = { track ->
                             previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))

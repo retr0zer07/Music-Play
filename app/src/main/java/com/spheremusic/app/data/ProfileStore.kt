@@ -1,6 +1,9 @@
 package com.spheremusic.app.data
 
 import android.content.Context
+import android.net.Uri
+import java.io.File
+import java.io.IOException
 import kotlin.math.max
 
 data class ProfileTrackStat(
@@ -25,7 +28,7 @@ data class ProfileSnapshot(
         ?.key
 }
 
-class ProfileStore(context: Context) {
+class ProfileStore(private val context: Context) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun snapshot(): ProfileSnapshot {
@@ -55,10 +58,20 @@ class ProfileStore(context: Context) {
         preferences.edit().putString(KEY_NAME, cleanName).apply()
     }
 
-    fun savePhoto(uri: String?) {
-        preferences.edit().apply {
-            if (uri == null) remove(KEY_PHOTO_URI) else putString(KEY_PHOTO_URI, uri)
-        }.apply()
+    fun savePhoto(source: Uri) {
+        val target = File(context.filesDir, PROFILE_PHOTO_FILE)
+        val partial = File(context.filesDir, "$PROFILE_PHOTO_FILE.part")
+        partial.delete()
+        try {
+            context.contentResolver.openInputStream(source)?.use { input ->
+                partial.outputStream().use(input::copyTo)
+            } ?: throw IOException("Selected photo cannot be read")
+            if (target.exists() && !target.delete()) throw IOException("Cannot replace profile photo")
+            if (!partial.renameTo(target)) throw IOException("Cannot save profile photo")
+            preferences.edit().putString(KEY_PHOTO_URI, Uri.fromFile(target).toString()).apply()
+        } finally {
+            partial.delete()
+        }
     }
 
     fun recordListening(songId: String, title: String, artist: String, listenedMs: Long) {
@@ -87,5 +100,6 @@ class ProfileStore(context: Context) {
         const val TRACK_ARTIST_PREFIX = "track_artist_"
         const val DEFAULT_NAME = "Sphere"
         const val MAX_NAME_LENGTH = 30
+        const val PROFILE_PHOTO_FILE = "profile-photo"
     }
 }

@@ -291,11 +291,12 @@ antes de instalar otra, perdiéndose favoritos y vínculos de letras.
 
 ## Alcance y comprobación en dispositivo
 
-Esta primera versión no incluye streaming, descargas de música/letras,
+Esta primera versión no incluye streaming completo, descargas de música/letras,
 ecualizador, playlists editables ni lectura de letras incrustadas en formatos
-distintos de USLT MP3. Los formatos de audio reproducibles dependen de los
-decodificadores de Android/Media3. La cola se mantiene mientras el servicio está
-activo; no se restaura después de que Android termina el proceso.
+distintos de USLT MP3. La pestaña Streaming ofrece previews autorizados. Los
+formatos de audio reproducibles dependen de los decodificadores de Android/Media3.
+La cola se mantiene mientras el servicio está activo; no se restaura después de
+que Android termina el proceso.
 
 Antes de distribuir, comprobar en un teléfono Android 8 y uno Android 13+:
 

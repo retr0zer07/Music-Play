@@ -3,6 +3,7 @@ package com.spheremusic.app.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -66,6 +67,7 @@ import com.spheremusic.app.data.ProfileSnapshot
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.UpdateDownloadResult
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -101,13 +103,14 @@ internal fun NeonProfile(
             }
         }
     }
-    val selectPhoto = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val selectPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         try {
-            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            profileStore.savePhoto(uri.toString())
+            profileStore.savePhoto(uri)
             profile = profileStore.snapshot()
             photoError = false
+        } catch (error: IOException) {
+            photoError = true
         } catch (error: SecurityException) {
             photoError = true
         }
@@ -148,7 +151,11 @@ internal fun NeonProfile(
                         style = MaterialTheme.typography.headlineLarge,
                     )
                     IconButton(
-                        onClick = { selectPhoto.launch(arrayOf("image/*")) },
+                        onClick = {
+                            selectPhoto.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
                         modifier = Modifier.align(Alignment.BottomEnd).size(30.dp)
                             .background(settings.accent.primary, CircleShape),
                     ) {
