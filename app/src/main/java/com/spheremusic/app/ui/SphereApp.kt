@@ -648,7 +648,6 @@ fun SphereApp(
                 }
             }
         }
-    }
     if (playerOpen && state.current != null) {
         PlayerScreen(
             state, snackbar, { playerOpen = false }, onFavorite, onToggle, onNext,
