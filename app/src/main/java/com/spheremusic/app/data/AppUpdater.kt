@@ -12,7 +12,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 
 data class AppRelease(
     val version: String,
@@ -32,26 +31,19 @@ class AppUpdater(private val context: Context) {
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
             connection.requestMethod = "GET"
-            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.instanceFollowRedirects = true
             connection.setRequestProperty("User-Agent", "SphereMusic-Android")
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                 throw IOException("GitHub returned ${connection.responseCode}")
             }
-            val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-            val release = json.getJSONArray("assets").let { assets ->
-                (0 until assets.length()).asSequence()
-                    .map(assets::getJSONObject)
-                    .firstOrNull {
-                        it.getString("name").endsWith(".apk", ignoreCase = true) &&
-                            isAllowedDownloadUrl(it.getString("browser_download_url"))
-                    }
-            } ?: throw IOException("Release does not contain an APK")
-            val version = json.getString("tag_name").removePrefix("v")
+            val tag = releaseTagFromUrl(connection.url)
+                ?: throw IOException("Cannot determine latest release")
+            val version = tag.removePrefix("v")
             if (!isNewerVersion(version, currentVersion)) null else {
                 AppRelease(
                     version = version,
-                    notes = json.optString("body"),
-                    apkUrl = release.getString("browser_download_url"),
+                    notes = "",
+                    apkUrl = "https://github.com/retr0zer07/Music-Play/releases/download/$tag/Sphere-Music.apk",
                 )
             }
         } finally {
@@ -128,7 +120,7 @@ class AppUpdater(private val context: Context) {
 
     private companion object {
         const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/retr0zer07/Music-Play/releases/latest"
+            "https://github.com/retr0zer07/Music-Play/releases/latest"
         const val UPDATE_DIRECTORY = "updates"
         const val UPDATE_FILE = "sphere-music.apk"
         const val MAX_APK_SIZE = 150L * 1024 * 1024
@@ -152,3 +144,6 @@ internal fun isNewerVersion(candidate: String, current: String): Boolean {
     }
     return false
 }
+
+internal fun releaseTagFromUrl(url: URL): String? =
+    url.path.substringAfterLast("/tag/", "").takeIf { it.isNotBlank() && it != url.path }
