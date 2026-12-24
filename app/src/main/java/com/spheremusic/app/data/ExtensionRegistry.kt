@@ -24,7 +24,6 @@ data class MusicExtension(
     val compatible: Boolean
         get() = searchUrl != null && sourceType == "sphere-json"
 }
-
 data class ExtensionRegistry(
     val url: String,
     val extensions: List<MusicExtension>,
@@ -147,14 +146,3 @@ class ExtensionRegistryStore(private val context: Context) {
     }
 }
 
-private fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
-    val output = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-    while (true) {
-        val count = read(buffer)
-        if (count == -1) break
-        output.write(buffer, 0, count)
-        if (output.size() > limit) break
-    }
-    return output.toByteArray()
-}

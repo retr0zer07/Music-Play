@@ -74,7 +74,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-@Composable
 internal fun NeonProfile(
     settings: VisualSettings,
     songCount: Int,
@@ -578,5 +577,3 @@ private fun NeonStat(modifier: Modifier, count: Int, label: String) {
         Text(label, color = SphereMuted, style = MaterialTheme.typography.labelSmall)
     }
 }
-
-@Composable

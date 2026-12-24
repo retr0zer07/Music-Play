@@ -31,7 +31,6 @@ object ExtensionMusicClient {
                 connection.disconnect()
             }
         }
-
     internal fun parseResults(extension: MusicExtension, json: String): List<OnlineTrack> {
         val root = JSONObject(json)
         val results = root.optJSONArray("results") ?: root.optJSONArray("data") ?: return emptyList()
@@ -59,14 +58,3 @@ object ExtensionMusicClient {
     private const val MAX_RESPONSE_BYTES = 1024 * 1024
 }
 
-private fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
-    val output = java.io.ByteArrayOutputStream()
-    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-    while (true) {
-        val count = read(buffer)
-        if (count == -1) break
-        output.write(buffer, 0, count)
-        if (output.size() > limit) break
-    }
-    return output.toByteArray()
-}
