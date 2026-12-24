@@ -146,7 +146,7 @@ internal fun NeonHome(
         }
         item("recent") {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
-                items(styles, key = { it.key }) { (style, styleSongs) ->
+                items(styles, key = { it.first }) { (style, styleSongs) ->
                     NeonStyleCard(style, styleSongs) { onStyle(style) }
                 }
             }
