@@ -42,6 +42,8 @@ import com.spheremusic.app.ui.LocalArtworkBackground
 import com.spheremusic.app.ui.rememberArtworkBackground
 import com.spheremusic.app.ui.rememberLibraryState
 import com.spheremusic.app.ui.rememberVisualSettings
+import com.spheremusic.app.ui.OnboardingScreen
+import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.SpotifyAuth
 import com.spheremusic.app.data.SpotifyImporter
 import androidx.lifecycle.lifecycleScope
@@ -115,6 +117,9 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalArtworkBackground provides artworkBackground) {
             SphereTheme(visualSettings.value) {
                 var permission by remember { mutableStateOf(hasPermission(audioPermission)) }
+                val profileStore = remember(this) { ProfileStore(this) }
+                var onboarding by remember { mutableStateOf(!profileStore.onboardingComplete()) }
+                var onboardingPhoto by remember { mutableStateOf<Uri?>(null) }
                 var denied by rememberSaveable { mutableStateOf(false) }
                 var pendingLyricsSongId by rememberSaveable { mutableStateOf<Long?>(null) }
                 var selectedLyricsUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,6 +133,18 @@ class MainActivity : ComponentActivity() {
                 val selectLyricsFolder = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocumentTree(),
                 ) { uri -> uri?.let(model::setLyricsFolder) }
+                val selectOnboardingPhoto = rememberLauncherForActivityResult(
+                    ActivityResultContracts.PickVisualMedia(),
+                ) { uri ->
+                    onboardingPhoto = uri
+                    if (uri != null) {
+                        try {
+                            profileStore.savePhoto(uri)
+                        } catch (error: Exception) {
+                            android.util.Log.e("SphereMusic", "Cannot save onboarding profile photo", error)
+                        }
+                    }
+                }
                 val deleteRequest = rememberLauncherForActivityResult(
                     ActivityResultContracts.StartIntentSenderForResult(),
                 ) { result -> model.completeDeletion(result.resultCode == RESULT_OK) }
@@ -174,7 +191,22 @@ class MainActivity : ComponentActivity() {
                         pendingLyricsSongId = null
                     }
                 }
-                SphereApp(
+                if (onboarding) {
+                    OnboardingScreen(
+                        onPickPhoto = {
+                            selectOnboardingPhoto.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
+                        selectedPhoto = onboardingPhoto,
+                        onFinish = {
+                            onboarding = false
+                            if (!hasPermission(audioPermission)) requestPermission.launch(audioPermission)
+                        },
+                    )
+                } else SphereApp(
                     visualSettings = visualSettings.value,
                     onVisualSettings = visualSettings::update,
                     state = state,

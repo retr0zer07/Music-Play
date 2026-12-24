@@ -58,6 +58,12 @@ class ProfileStore(private val context: Context) {
         preferences.edit().putString(KEY_NAME, cleanName).apply()
     }
 
+    fun onboardingComplete(): Boolean = preferences.getBoolean(KEY_ONBOARDING_COMPLETE, false)
+
+    fun completeOnboarding() {
+        preferences.edit().putBoolean(KEY_ONBOARDING_COMPLETE, true).apply()
+    }
+
     fun savePhoto(source: Uri) {
         val target = File(context.filesDir, PROFILE_PHOTO_FILE)
         val partial = File(context.filesDir, "$PROFILE_PHOTO_FILE.part")
@@ -93,6 +99,7 @@ class ProfileStore(private val context: Context) {
     private companion object {
         const val PREFERENCES_NAME = "sphere_profile"
         const val KEY_NAME = "name"
+        const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
         const val KEY_PHOTO_URI = "photo_uri"
         const val KEY_LISTENED_MS = "listened_ms"
         const val TRACK_TIME_PREFIX = "track_time_"

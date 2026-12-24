@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -113,6 +114,32 @@ import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.musicStyle
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.Flow
+
+@Composable
+private fun ExploreTabs(
+    streaming: Boolean,
+    accent: Color,
+    onLocal: () -> Unit,
+    onStreaming: () -> Unit,
+) {
+    TabRow(
+        selectedTabIndex = if (streaming) 1 else 0,
+        containerColor = Color.Transparent,
+        contentColor = accent,
+        modifier = Modifier.padding(bottom = 12.dp),
+    ) {
+        Tab(
+            selected = !streaming,
+            onClick = onLocal,
+            text = { Text(stringResource(R.string.explore_local)) },
+        )
+        Tab(
+            selected = streaming,
+            onClick = onStreaming,
+            text = { Text(stringResource(R.string.explore_streaming)) },
+        )
+    }
+}
 
 @Composable
 internal fun rememberLibraryState(playbackState: State<MusicState>): State<MusicState> =
@@ -247,6 +274,12 @@ fun SphereApp(
     }
     val playlistCounts = remember(state.playlists, songsById) {
         state.playlists.associate { it.id to it.songIds.count(songsById::containsKey) }
+    }
+    val savedStyles = remember(state.songs) {
+        state.songs.map { musicStyle(it.genre) }
+            .filterNot { it == "Tus favoritos" }
+            .distinctBy(String::lowercase)
+            .sortedBy(String::lowercase)
     }
     LaunchedEffect(collection) {
         val availableIds = collection.map { it.id }.toSet()
@@ -392,27 +425,17 @@ fun SphereApp(
                     state.playlists.size,
                     { appearanceOpen = true },
                 )
-            } else {
-                if (section == 1) {
-                    TabRow(
-                        selectedTabIndex = if (exploreStreaming) 1 else 0,
-                        containerColor = Color.Transparent,
-                        contentColor = accent,
-                        modifier = Modifier.padding(bottom = 12.dp),
-                    ) {
-                        Tab(
-                            selected = !exploreStreaming,
-                            onClick = { exploreStreaming = false },
-                            text = { Text(stringResource(R.string.explore_local)) },
-                        )
-                        Tab(
-                            selected = exploreStreaming,
-                            onClick = { exploreStreaming = true },
-                            text = { Text(stringResource(R.string.explore_streaming)) },
-                        )
-                    }
-                }
-                if (section == 1 && exploreStreaming) {
+            } else if (section == 1 && exploreStreaming) {
+                ExploreTabs(
+                    streaming = true,
+                    accent = accent,
+                    onLocal = { exploreStreaming = false },
+                    onStreaming = { exploreStreaming = true },
+                )
+                Box(
+                    Modifier.weight(1f).fillMaxSize()
+                        .background(visualSettings.accent.background),
+                ) {
                     OnlineExplore(
                         onPreview = { track ->
                             previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))
@@ -420,10 +443,18 @@ fun SphereApp(
                             previewPlayer.play()
                             previewTrack = track
                         },
-                        modifier = Modifier.weight(1f).fillMaxSize()
-                            .background(visualSettings.accent.background),
+                        modifier = Modifier.fillMaxSize(),
                     )
-                } else if (!(section == 1 && exploreStreaming)) {
+                }
+            } else {
+                if (section == 1) {
+                    ExploreTabs(
+                        streaming = false,
+                        accent = accent,
+                        onLocal = { exploreStreaming = false },
+                        onStreaming = { exploreStreaming = true },
+                    )
+                }
                 TextField(
                     value = search, onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth(), shape = visualSettings.surfaceShape(14), singleLine = true,
@@ -669,6 +700,34 @@ fun SphereApp(
                         singleLine = true,
                         label = { Text(stringResource(R.string.style_name)) },
                     )
+                    if (savedStyles.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.saved_styles),
+                            color = SphereMuted,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(savedStyles, key = { it }) { style ->
+                                Text(
+                                    style,
+                                    Modifier.clip(RoundedCornerShape(14.dp))
+                                        .background(
+                                            if (style.equals(styleText, true))
+                                                MaterialTheme.colorScheme.primary
+                                            else Color.White.copy(alpha = 0.055f),
+                                        )
+                                        .clickable { styleText = style }
+                                        .padding(horizontal = 13.dp, vertical = 9.dp),
+                                    color = if (style.equals(styleText, true))
+                                        MaterialTheme.colorScheme.background
+                                    else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight = if (style.equals(styleText, true))
+                                        FontWeight.Bold else FontWeight.Medium,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {

@@ -155,6 +155,7 @@
     <string name="style_edit">Cambiar estilo</string>
     <string name="style_edit_help">Escribe Pop, Rock, Electrónica o cualquier estilo personalizado. Esta clasificación se guarda solo en Sphere y no modifica el archivo.</string>
     <string name="style_name">Estilo musical</string>
+    <string name="saved_styles">Estilos guardados</string>
     <string name="appearance_color">Color principal</string>
     <string name="surface_style">Diseño de la interfaz</string>
     <string name="appearance_player">Estilo del reproductor</string>
@@ -195,6 +196,19 @@
     <string name="collection">Colección</string>
     <string name="playlist_tracks_count">%1$d canciones</string>
     <string name="profile_space">Tu espacio</string>
+    <string name="onboarding_step">PASO %1$d DE 3</string>
+    <string name="onboarding_skip">Saltar</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_create_profile">Crear mi perfil</string>
+    <string name="onboarding_allow_music">Acceder a mi música</string>
+    <string name="onboarding_welcome">Tu música, tu universo.</string>
+    <string name="onboarding_welcome_body">Escucha tu biblioteca, crea colecciones, descubre nuevos estilos y conserva tu Wrapped musical en este teléfono.</string>
+    <string name="onboarding_local">Música local</string>
+    <string name="onboarding_personal">Perfil y Wrapped</string>
+    <string name="onboarding_profile_title">Crea tu tarjeta musical</string>
+    <string name="onboarding_choose_photo">Elegir foto desde la galería</string>
+    <string name="onboarding_permission_title">Tu biblioteca empieza aquí</string>
+    <string name="onboarding_permission_body">En el siguiente paso Android te pedirá acceso a los audios del teléfono. Sphere solo usa ese permiso para encontrar y reproducir tu música local.</string>
     <string name="profile_title">Tu música, a tu manera.</string>
     <string name="profile_body">Personaliza colores, portada y densidad. Tus archivos permanecen en el teléfono.</string>
     <string name="profile_name">Nombre de perfil</string>

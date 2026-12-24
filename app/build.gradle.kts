@@ -12,8 +12,8 @@ android {
         applicationId = "com.spheremusic.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "0.2.3"
+        versionCode = 15
+        versionName = "0.2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val spotifyClientId = providers.gradleProperty("SPOTIFY_CLIENT_ID")
             .orElse(providers.environmentVariable("SPOTIFY_CLIENT_ID"))

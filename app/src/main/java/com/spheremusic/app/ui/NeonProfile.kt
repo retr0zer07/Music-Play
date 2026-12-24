@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -135,66 +136,27 @@ internal fun NeonProfile(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item("profile") {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-                    .background(Brush.linearGradient(listOf(settings.accent.background, Color.White.copy(alpha = 0.055f))))
-                    .padding(23.dp),
-            ) {
-                Box(
-                    Modifier.size(82.dp).clip(RoundedCornerShape(27.dp))
-                        .background(Brush.linearGradient(listOf(settings.accent.primary, settings.accent.secondary))),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    profile.photoUri?.let { photo ->
-                        Image(
-                            rememberAsyncImagePainter(Uri.parse(photo)),
-                            contentDescription = stringResource(R.string.profile_photo),
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop,
-                        )
-                    } ?: Text(
-                        profile.name.firstOrNull()?.uppercase() ?: "S",
-                        color = settings.accent.background,
-                        fontWeight = FontWeight.Black,
-                        style = MaterialTheme.typography.headlineLarge,
+            ProfileHero(
+                profile,
+                settings,
+                {
+                    selectPhoto.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                     )
-                    IconButton(
-                        onClick = {
-                            selectPhoto.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        modifier = Modifier.align(Alignment.BottomEnd).size(30.dp)
-                            .background(settings.accent.primary, CircleShape),
-                    ) {
-                        Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_photo), tint = settings.accent.background)
-                    }
-                }
-                Row(Modifier.fillMaxWidth().padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.profile_space), color = settings.accent.primary, style = MaterialTheme.typography.labelLarge)
-                        Text(profile.name, Modifier.padding(top = 3.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                    }
-                    IconButton(onClick = {
-                        name = profile.name
-                        editName = true
-                    }) {
-                        Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_name), tint = settings.accent.primary)
-                    }
-                }
-                Text(stringResource(R.string.profile_body), Modifier.padding(top = 6.dp), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
-                if (photoError) {
-                    Text(
-                        stringResource(R.string.profile_photo_error),
-                        Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.labelSmall,
-                    )
-                }
+                },
+                {
+                    name = profile.name
+                    editName = true
+                },
+            )
+            if (photoError) {
+                Text(
+                    stringResource(R.string.profile_photo_error),
+                    Modifier.padding(top = 8.dp),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelSmall,
+                )
             }
-        }
-        item("wrapped") {
-            WrappedCard(profile, settings)
         }
         item("updates") {
             Column(
@@ -487,82 +449,142 @@ internal fun NeonProfile(
 }
 
 @Composable
-private fun WrappedCard(profile: ProfileSnapshot, settings: VisualSettings) {
+private fun ProfileHero(
+    profile: ProfileSnapshot,
+    settings: VisualSettings,
+    onEditPhoto: () -> Unit,
+    onEditName: () -> Unit,
+) {
     val minutes = profile.listenedMs / 60_000
     val listeningLabel = if (profile.listenedMs in 1 until 60_000) stringResource(R.string.profile_less_than_minute)
         else stringResource(R.string.profile_minutes, minutes)
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(settings.accent.primary, settings.accent.secondary, settings.accent.background)))
-            .padding(20.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(
+                        settings.accent.primary,
+                        settings.accent.secondary,
+                        settings.accent.background,
+                    ),
+                ),
+            ),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.AutoAwesome, null, tint = settings.accent.background)
-            Text(
-                stringResource(R.string.profile_wrapped_title),
-                Modifier.padding(start = 8.dp),
-                color = settings.accent.background,
-                fontWeight = FontWeight.Black,
-            )
+        Box(
+            Modifier.fillMaxWidth().height(116.dp)
+                .background(Color.Black.copy(alpha = 0.08f))
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, null, tint = settings.accent.background)
+                    Text(
+                        stringResource(R.string.profile_wrapped_title),
+                        Modifier.padding(start = 8.dp),
+                        color = settings.accent.background,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
+                Text(
+                    stringResource(R.string.profile_space),
+                    Modifier.padding(top = 15.dp),
+                    color = settings.accent.background.copy(alpha = 0.72f),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
         }
-        Text(
-            listeningLabel,
-            Modifier.padding(top = 15.dp),
-            color = settings.accent.background,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-        )
-        Text(
-            stringResource(R.string.profile_listened),
-            color = settings.accent.background.copy(alpha = 0.75f),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            WrappedMetric(
-                Modifier.weight(1f),
-                stringResource(R.string.profile_top_song),
-                profile.topTrack?.title ?: stringResource(R.string.profile_no_data),
-                Icons.Rounded.MusicNote,
-                settings,
-            )
-            WrappedMetric(
-                Modifier.weight(1f),
-                stringResource(R.string.profile_top_artist),
-                profile.topArtist ?: stringResource(R.string.profile_no_data),
-                Icons.Rounded.Person,
-                settings,
-            )
+        Column(
+            Modifier.fillMaxWidth()
+                .offset(y = (-44).dp)
+                .padding(horizontal = 20.dp),
+        ) {
+            Box(
+                Modifier.size(92.dp)
+                    .clip(CircleShape)
+                    .border(4.dp, settings.accent.background, CircleShape)
+                    .background(settings.accent.background),
+                contentAlignment = Alignment.Center,
+            ) {
+                profile.photoUri?.let { photo ->
+                    Image(
+                        rememberAsyncImagePainter(Uri.parse(photo)),
+                        contentDescription = stringResource(R.string.profile_photo),
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } ?: Text(
+                    profile.name.firstOrNull()?.uppercase() ?: "S",
+                    color = settings.accent.primary,
+                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.headlineLarge,
+                )
+                IconButton(
+                    onClick = onEditPhoto,
+                    modifier = Modifier.align(Alignment.BottomEnd).size(30.dp)
+                        .background(settings.accent.primary, CircleShape),
+                ) {
+                    Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_photo), tint = settings.accent.background)
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        profile.name,
+                        color = settings.accent.background,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        stringResource(R.string.profile_body),
+                        Modifier.padding(top = 3.dp),
+                        color = settings.accent.background.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                IconButton(onClick = onEditName) {
+                    Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_name), tint = settings.accent.background)
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        listeningLabel,
+                        color = settings.accent.background,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                    Text(
+                        stringResource(R.string.profile_listened),
+                        color = settings.accent.background.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.profile_top_song),
+                        color = settings.accent.background.copy(alpha = 0.7f),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Text(
+                        profile.topTrack?.title ?: stringResource(R.string.profile_no_data),
+                        color = settings.accent.background,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        profile.topArtist ?: stringResource(R.string.profile_no_data),
+                        Modifier.padding(top = 3.dp),
+                        color = settings.accent.background.copy(alpha = 0.72f),
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
         }
-    }
-}
-
-@Composable
-private fun WrappedMetric(
-    modifier: Modifier,
-    label: String,
-    value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    settings: VisualSettings,
-) {
-    Column(
-        modifier.clip(RoundedCornerShape(17.dp))
-            .background(settings.accent.background.copy(alpha = 0.2f))
-            .padding(13.dp),
-    ) {
-        Icon(icon, null, tint = settings.accent.background, modifier = Modifier.size(18.dp))
-        Text(
-            label,
-            Modifier.padding(top = 8.dp),
-            color = settings.accent.background.copy(alpha = 0.68f),
-            style = MaterialTheme.typography.labelSmall,
-        )
-        Text(
-            value,
-            color = settings.accent.background,
-            fontWeight = FontWeight.Bold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
