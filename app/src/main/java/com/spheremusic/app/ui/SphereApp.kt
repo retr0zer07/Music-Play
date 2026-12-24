@@ -420,9 +420,10 @@ fun SphereApp(
                             previewPlayer.play()
                             previewTrack = track
                         },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxSize()
+                            .background(visualSettings.accent.background),
                     )
-                } else {
+                } else if (!(section == 1 && exploreStreaming)) {
                 TextField(
                     value = search, onValueChange = { search = it },
                     modifier = Modifier.fillMaxWidth(), shape = visualSettings.surfaceShape(14), singleLine = true,
