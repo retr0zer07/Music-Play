@@ -51,7 +51,10 @@ class AppUpdater(private val context: Context) {
         }
     }
 
-    suspend fun download(release: AppRelease): File = withContext(Dispatchers.IO) {
+    suspend fun download(
+        release: AppRelease,
+        onProgress: (downloaded: Long, total: Long) -> Unit = { _, _ -> },
+    ): File = withContext(Dispatchers.IO) {
         if (!isAllowedDownloadUrl(release.apkUrl)) throw IOException("Invalid update URL")
         val directory = File(context.cacheDir, UPDATE_DIRECTORY)
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Cannot create update directory")
@@ -79,6 +82,7 @@ class AppUpdater(private val context: Context) {
                         total += count
                         if (total > MAX_APK_SIZE) throw IOException("APK is too large")
                         output.write(buffer, 0, count)
+                        onProgress(total, contentLength)
                     }
                     if (total == 0L) throw IOException("Downloaded APK is empty")
                 }

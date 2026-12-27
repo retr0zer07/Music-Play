@@ -241,6 +241,13 @@
     <string name="app_update_body">Hay una versión nueva lista para instalar. Tus datos y preferencias se conservarán.</string>
     <string name="app_update_download">Descargar e instalar</string>
     <string name="app_update_download_error">No se pudo descargar la actualización. Revisa la conexión y el espacio disponible.</string>
+    <string name="app_update_checking">Buscando actualización</string>
+    <string name="app_update_downloading">Descargando actualización</string>
+    <string name="app_update_available_short">Actualización disponible</string>
+    <string name="app_update_ready">Actualización lista para instalar</string>
+    <string name="app_update_channel">Actualizaciones de Sphere Music</string>
+    <string name="app_update_background_help">Puedes salir de la app; la operación continuará en segundo plano.</string>
+    <string name="app_update_progress">%1$d%% descargado</string>
     <string name="app_update_permission_title">Permite actualizar Sphere Music</string>
     <string name="app_update_permission_body">Android necesita que autorices a esta app a instalar actualizaciones. Se abrirá el ajuste correspondiente y después continuará la instalación.</string>
     <string name="app_update_open_settings">Abrir ajustes</string>

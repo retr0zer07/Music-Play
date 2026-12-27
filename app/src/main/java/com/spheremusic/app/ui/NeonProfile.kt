@@ -1,7 +1,10 @@
 package com.spheremusic.app.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,8 +53,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,16 +69,15 @@ import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.spheremusic.app.BuildConfig
 import com.spheremusic.app.R
-import com.spheremusic.app.data.AppRelease
 import com.spheremusic.app.data.AppUpdater
 import com.spheremusic.app.data.ProfileSnapshot
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.UpdateDownloadResult
-import java.io.File
+import com.spheremusic.app.data.UpdateServiceState
+import com.spheremusic.app.update.UpdateService
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 
 @Composable
 internal fun NeonProfile(
@@ -85,25 +88,26 @@ internal fun NeonProfile(
     onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val updater = remember(context) { AppUpdater(context.applicationContext) }
+    val updateStatus by UpdateServiceState.status.collectAsStateWithLifecycle()
     val profileStore = remember(context) { ProfileStore(context) }
     var profile by remember { mutableStateOf(profileStore.snapshot()) }
     var editName by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(profile.name) }
     var photoError by remember { mutableStateOf(false) }
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var downloadingUpdate by remember { mutableStateOf(false) }
-    var availableUpdate by remember { mutableStateOf<AppRelease?>(null) }
-    var downloadedApk by remember { mutableStateOf<File?>(null) }
     var updatePermissionIntent by remember { mutableStateOf<Intent?>(null) }
-    var updateMessage by remember { mutableStateOf<Int?>(null) }
     var listeningRanking by remember { mutableStateOf(false) }
+    var updateDialogDismissed by remember { mutableStateOf(false) }
+    val requestNotificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        UpdateService.check(context)
+    }
     val unknownSources = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        downloadedApk?.let { apk ->
+        updateStatus.downloadedApk?.let { apk ->
             updatePermissionIntent = null
             when (val result = updater.install(apk)) {
-                is UpdateDownloadResult.Ready -> availableUpdate = null
+                is UpdateDownloadResult.Ready -> UpdateServiceState.clearRelease()
                 is UpdateDownloadResult.PermissionRequired -> updatePermissionIntent = result.settingsIntent
             }
         }
@@ -124,6 +128,19 @@ internal fun NeonProfile(
         while (isActive) {
             profile = profileStore.snapshot()
             delay(1_500)
+        }
+    }
+    LaunchedEffect(updateStatus.release?.version) {
+        if (updateStatus.release != null) updateDialogDismissed = false
+    }
+    LaunchedEffect(updateStatus.downloadedApk) {
+        val apk = updateStatus.downloadedApk ?: return@LaunchedEffect
+        when (val result = updater.install(apk)) {
+            is UpdateDownloadResult.Ready -> UpdateServiceState.clearRelease()
+            is UpdateDownloadResult.PermissionRequired -> {
+                UpdateServiceState.update { it.copy(release = null) }
+                updatePermissionIntent = result.settingsIntent
+            }
         }
     }
     LazyColumn(
@@ -170,36 +187,61 @@ internal fun NeonProfile(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    if (checkingUpdate) {
+                    if (updateStatus.checking || updateStatus.downloading) {
                         CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
                     } else {
                         Button(onClick = {
-                            checkingUpdate = true
-                            updateMessage = null
-                            scope.launch {
-                                try {
-                                    availableUpdate = updater.latestRelease(BuildConfig.VERSION_NAME)
-                                    updateMessage = if (availableUpdate == null) R.string.app_update_current else null
-                                } catch (error: Exception) {
-                                    android.util.Log.e("SphereMusic", "Update check failed", error)
-                                    updateMessage = R.string.app_update_error
-                                } finally {
-                                    checkingUpdate = false
-                                }
+                            updateDialogDismissed = false
+                            UpdateServiceState.clearRelease()
+                            if (
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                                PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                UpdateService.check(context)
                             }
                         }) {
                             Text(stringResource(R.string.app_update_check))
                         }
                     }
                 }
-                updateMessage?.let {
+                if (updateStatus.checking) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+                }
+                if (updateStatus.downloading) {
+                    if (updateStatus.indeterminate) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp))
+                    } else {
+                        LinearProgressIndicator(
+                            progress = { updateStatus.progress / 100f },
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                        )
+                    }
                     Text(
-                        stringResource(it),
-                        Modifier.padding(top = 10.dp),
-                        color = if (it == R.string.app_update_error) MaterialTheme.colorScheme.error else SphereMuted,
+                        if (updateStatus.indeterminate) stringResource(R.string.app_update_downloading)
+                        else stringResource(R.string.app_update_progress, updateStatus.progress),
+                        Modifier.padding(top = 7.dp),
+                        color = SphereMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+                updateStatus.error?.let {
+                    Text(
+                        stringResource(it),
+                        Modifier.padding(top = 10.dp),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } ?: if (updateStatus.checked && updateStatus.release == null && !updateStatus.checking) {
+                    Text(
+                        stringResource(R.string.app_update_current),
+                        Modifier.padding(top = 10.dp),
+                        color = SphereMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                } else Unit
             }
         }
         item("stats") {
@@ -294,48 +336,26 @@ internal fun NeonProfile(
             },
         )
     }
-    availableUpdate?.let { release ->
+    updateStatus.release?.takeUnless { updateDialogDismissed || updateStatus.downloading }?.let { release ->
         AlertDialog(
-            onDismissRequest = { if (!downloadingUpdate) availableUpdate = null },
+            onDismissRequest = { updateDialogDismissed = true },
             title = { Text(stringResource(R.string.app_update_available, release.version)) },
             text = {
                 Column {
                     Text(release.notes.ifBlank { stringResource(R.string.app_update_body) })
-                    if (downloadingUpdate) {
-                        CircularProgressIndicator(Modifier.padding(top = 16.dp).size(30.dp), strokeWidth = 3.dp)
-                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = !downloadingUpdate,
                     onClick = {
-                        downloadingUpdate = true
-                        scope.launch {
-                            try {
-                                val apk = updater.download(release)
-                                downloadedApk = apk
-                                when (val result = updater.install(apk)) {
-                                    is UpdateDownloadResult.Ready -> availableUpdate = null
-                                    is UpdateDownloadResult.PermissionRequired -> {
-                                        availableUpdate = null
-                                        updatePermissionIntent = result.settingsIntent
-                                    }
-                                }
-                            } catch (error: Exception) {
-                                android.util.Log.e("SphereMusic", "Update download failed", error)
-                                updateMessage = R.string.app_update_download_error
-                            } finally {
-                                downloadingUpdate = false
-                            }
-                        }
+                        updateDialogDismissed = true
+                        UpdateService.download(context, release)
                     },
                 ) { Text(stringResource(R.string.app_update_download)) }
             },
             dismissButton = {
                 TextButton(
-                    enabled = !downloadingUpdate,
-                    onClick = { availableUpdate = null },
+                    onClick = { updateDialogDismissed = true },
                 ) { Text(stringResource(R.string.cancel)) }
             },
         )
