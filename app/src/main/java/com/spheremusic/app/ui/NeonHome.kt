@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +67,7 @@ internal fun NeonHome(
     onFavorite: (Song) -> Unit,
     onExplore: () -> Unit,
     onStyle: (String) -> Unit,
+    onArtist: (String) -> Unit,
     onCollections: () -> Unit,
     onPlaylist: (Playlist) -> Unit,
 ) {
@@ -88,6 +90,15 @@ internal fun NeonHome(
     val styleNames = (defaultMusicStyles + customStyles.sorted())
         .filter { songsByStyle[it].orEmpty().isNotEmpty() }
     val styles = styleNames.map { it to songsByStyle[it].orEmpty() }
+    val artists = remember(songs) {
+        songs.groupBy { it.artist.trim().lowercase() }
+            .mapNotNull { (_, artistSongs) ->
+                artistSongs.firstOrNull { it.artist.isNotBlank() }?.let { song ->
+                    song.artist to artistSongs
+                }
+            }
+            .sortedWith(compareByDescending<Pair<String, List<Song>>> { it.second.size }.thenBy { it.first.lowercase() })
+    }
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 20.dp, bottom = 180.dp),
@@ -151,6 +162,18 @@ internal fun NeonHome(
                 }
             }
         }
+        if (artists.isNotEmpty()) {
+            item("artists-title") {
+                NeonSectionTitle(stringResource(R.string.artists), stringResource(R.string.see_all), onExplore)
+            }
+            item("artists") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(artists, key = { it.first.lowercase() }) { (artist, artistSongs) ->
+                        NeonArtistCard(artist, artistSongs) { onArtist(artist) }
+                    }
+                }
+            }
+        }
         if (playlists.isNotEmpty()) {
             item("collections") {
                 val songsById = songs.associateBy { it.id }
@@ -191,6 +214,36 @@ internal fun NeonHome(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun NeonArtistCard(
+    artist: String,
+    songs: List<Song>,
+    onClick: () -> Unit,
+) {
+    val width = if (LocalVisualSettings.current.density == DensityStyle.COMPACT) 112.dp else 126.dp
+    Column(
+        Modifier.width(width).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Artwork(
+            songs.firstOrNull { it.artworkUri != null } ?: songs.firstOrNull(),
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(CircleShape),
+        )
+        Text(
+            artist,
+            Modifier.padding(top = 9.dp),
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            pluralStringResource(R.plurals.artist_song_count, songs.size, songs.size),
+            color = SphereMuted,
+            style = MaterialTheme.typography.labelSmall,
+        )
     }
 }
 

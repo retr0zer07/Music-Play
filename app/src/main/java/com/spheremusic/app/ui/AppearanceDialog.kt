@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,11 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,6 +100,9 @@ fun SettingsScreen(
             Toast.makeText(context, R.string.about_link_error, Toast.LENGTH_SHORT).show()
         }
     }
+    var selectedSection by rememberSaveable { mutableStateOf(SettingsSection.APPEARANCE) }
+    val sectionListState = rememberLazyListState()
+    LaunchedEffect(selectedSection) { sectionListState.scrollToItem(0) }
     Column(Modifier.fillMaxSize().background(settings.accent.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
@@ -110,11 +119,26 @@ fun SettingsScreen(
                 fontWeight = FontWeight.ExtraBold,
             )
         }
+        LazyRow(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp),
+        ) {
+            items(SettingsSection.entries) { section ->
+                SettingsSectionChip(
+                    title = section.title,
+                    selected = section == selectedSection,
+                    onClick = { selectedSection = section },
+                )
+            }
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = sectionListState,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (selectedSection == SettingsSection.APPEARANCE) {
             item {
                 Text(
                     stringResource(R.string.settings_section_appearance),
@@ -197,6 +221,8 @@ fun SettingsScreen(
                     checked = settings.motion,
                 ) { onChange(settings.copy(motion = it)) }
             }
+            }
+            if (selectedSection == SettingsSection.PLAYBACK) {
             item {
                 SettingsSectionTitle(R.string.settings_section_playback, settings)
             }
@@ -239,6 +265,30 @@ fun SettingsScreen(
             }
             item {
                 Text(
+                    stringResource(R.string.settings_online_content),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+            item {
+                PreferenceSwitch(
+                    title = R.string.online_metadata,
+                    help = R.string.online_metadata_help,
+                    checked = settings.onlineMetadata,
+                ) { onChange(settings.copy(onlineMetadata = it)) }
+            }
+            item {
+                PreferenceSwitch(
+                    title = R.string.lrclib_lyrics,
+                    help = R.string.lrclib_lyrics_help,
+                    checked = settings.lrclibLyrics,
+                ) { onChange(settings.copy(lrclibLyrics = it)) }
+            }
+            }
+            if (selectedSection == SettingsSection.LIBRARY) {
+            item {
+                Text(
                     stringResource(R.string.settings_section_library),
                     color = settings.accent.primary,
                     style = MaterialTheme.typography.labelLarge,
@@ -262,6 +312,8 @@ fun SettingsScreen(
                 )
             }
             item { ExtensionSettingsSection(settings) }
+            }
+            if (selectedSection == SettingsSection.ACCOUNT) {
             item {
                 Text(
                     stringResource(R.string.settings_section_account),
@@ -279,6 +331,8 @@ fun SettingsScreen(
                     trailing = "$songCount · $favoriteCount · $playlistCount",
                 )
             }
+            }
+            if (selectedSection == SettingsSection.ABOUT) {
             item { SettingsSectionTitle(R.string.settings_section_about, settings) }
             item {
                 SettingsActionRow(
@@ -317,30 +371,38 @@ fun SettingsScreen(
                     onClick = { openUrl(LICENSE_URL) },
                 )
             }
-            item {
-                Text(
-                    stringResource(R.string.settings_online_content),
-                    Modifier.padding(top = 4.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-            item {
-                PreferenceSwitch(
-                    title = R.string.online_metadata,
-                    help = R.string.online_metadata_help,
-                    checked = settings.onlineMetadata,
-                ) { onChange(settings.copy(onlineMetadata = it)) }
-            }
-            item {
-                PreferenceSwitch(
-                    title = R.string.lrclib_lyrics,
-                    help = R.string.lrclib_lyrics_help,
-                    checked = settings.lrclibLyrics,
-                ) { onChange(settings.copy(lrclibLyrics = it)) }
             }
         }
+    }
+}
+
+private enum class SettingsSection(val title: Int) {
+    APPEARANCE(R.string.settings_section_appearance),
+    PLAYBACK(R.string.settings_section_playback),
+    LIBRARY(R.string.settings_section_library),
+    ACCOUNT(R.string.settings_section_account),
+    ABOUT(R.string.settings_section_about),
+}
+
+@Composable
+private fun SettingsSectionChip(title: Int, selected: Boolean, onClick: () -> Unit) {
+    val shape = LocalVisualSettings.current.surfaceShape(14)
+    Row(
+        Modifier.clip(shape)
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary
+                else SphereElevated.copy(alpha = 0.65f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(title),
+            color = if (selected) MaterialTheme.colorScheme.background else SphereMuted,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+        )
     }
 }
 

@@ -226,6 +226,7 @@ fun SphereApp(
     var appearanceOpen by rememberSaveable { mutableStateOf(false) }
     var exploreStreaming by rememberSaveable { mutableStateOf(false) }
     var selectedStyle by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedArtist by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val profileStore = remember(context) { ProfileStore(context.applicationContext) }
     var profilePhotoUri by remember {
@@ -252,7 +253,7 @@ fun SphereApp(
     LaunchedEffect(state.playlists, selectedPlaylist) {
         if (selectedPlaylist != null && playlist == null) selectedPlaylist = null
     }
-    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist, selectedStyle, exploreStreaming) {
+    val collection = remember(state.songs, state.favorites, state.songOrder, section, selectedAlbum, playlist, selectedStyle, selectedArtist, exploreStreaming) {
         if (section == 1 && exploreStreaming) {
             emptyList()
         } else if (section == 2) {
@@ -261,6 +262,7 @@ fun SphereApp(
         } else state.songOrder.sorted(state.songs.filter {
             (section != 3 || it.id in state.favorites) &&
                 (section != 1 || selectedStyle == null || musicStyle(it.genre) == selectedStyle) &&
+                (selectedArtist == null || it.artist.equals(selectedArtist, true)) &&
                 (selectedAlbum == null || it.albumId == selectedAlbum)
         })
     }
@@ -321,6 +323,7 @@ fun SphereApp(
                                     selectedPlaylist = null
                                     selectedIds = longArrayOf()
                                     selectedStyle = null
+                                    selectedArtist = null
                                     if (index != 1) search = ""
                                     }
                                     .padding(top = 5.dp, bottom = 4.dp),
@@ -431,12 +434,14 @@ fun SphereApp(
                         }
                     },
                     onFavorite = onFavorite,
-                    onExplore = { selectedStyle = null; search = ""; exploreStreaming = false; section = 1 },
-                    onStyle = { style -> selectedStyle = style; search = ""; exploreStreaming = false; section = 1 },
-                    onCollections = { selectedPlaylist = null; selectedStyle = null; section = 2 },
+                    onExplore = { selectedStyle = null; selectedArtist = null; search = ""; exploreStreaming = false; section = 1 },
+                    onStyle = { style -> selectedStyle = style; selectedArtist = null; search = ""; exploreStreaming = false; section = 1 },
+                    onArtist = { artist -> selectedArtist = artist; selectedStyle = null; search = ""; exploreStreaming = false; section = 1 },
+                    onCollections = { selectedPlaylist = null; selectedStyle = null; selectedArtist = null; section = 2 },
                     onPlaylist = { playlist ->
                         selectedPlaylist = playlist.id
                         selectedStyle = null
+                        selectedArtist = null
                         search = ""
                         section = 2
                     },
@@ -522,8 +527,8 @@ fun SphereApp(
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (section == 2 && playlist != null) IconButton({
-                        selectedAlbum = null; selectedPlaylist = null; selectedIds = longArrayOf()
+                    if ((section == 2 && playlist != null) || (section == 1 && (selectedArtist != null || selectedStyle != null))) IconButton({
+                        selectedAlbum = null; selectedPlaylist = null; selectedArtist = null; selectedStyle = null; selectedIds = longArrayOf()
                     }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back))
                     }
@@ -531,7 +536,7 @@ fun SphereApp(
                         Text(
                             when {
                                 selectedAlbum != null -> filtered.firstOrNull()?.album ?: stringResource(R.string.albums)
-                                section == 1 -> selectedStyle ?: stringResource(R.string.explore)
+                                section == 1 -> selectedArtist ?: selectedStyle ?: stringResource(R.string.explore)
                                 section == 3 -> stringResource(R.string.on_repeat)
                                 section == 2 -> playlist?.name ?: stringResource(R.string.collections)
                                 else -> stringResource(R.string.songs)

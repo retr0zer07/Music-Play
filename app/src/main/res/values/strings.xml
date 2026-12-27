@@ -76,6 +76,11 @@
     <string name="no_playlist_results_body">Prueba con otro nombre de playlist.</string>
     <string name="no_results_body">Prueba con otro título, artista o álbum.</string>
     <string name="unknown_artist">Artista desconocido</string>
+    <string name="artists">Artistas</string>
+    <plurals name="artist_song_count">
+        <item quantity="one">%1$d canción</item>
+        <item quantity="other">%1$d canciones</item>
+    </plurals>
     <string name="unknown_album">Álbum desconocido</string>
     <string name="unknown_title">Sin título</string>
     <string name="play">Reproducir</string>
@@ -152,9 +157,9 @@
     <string name="settings_summary">Apariencia, movimiento, metadatos y letras online.</string>
     <string name="settings_open">Abrir configuración</string>
     <string name="settings_online_content">Contenido online</string>
-    <string name="settings_section_appearance">Apariencia y reproducción</string>
+    <string name="settings_section_appearance">Apariencia</string>
     <string name="settings_section_library">Biblioteca</string>
-    <string name="settings_section_account">Cuenta y aplicación</string>
+    <string name="settings_section_account">Cuenta</string>
     <string name="settings_refresh_library">Actualizar biblioteca</string>
     <string name="settings_refresh_library_help">Vuelve a leer música, géneros y portadas del teléfono.</string>
     <string name="settings_edit_profile">Editar perfil</string>
