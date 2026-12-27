@@ -1,5 +1,9 @@
 package com.spheremusic.app.ui
 
+import android.content.Intent
+import android.net.Uri
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +31,12 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.spheremusic.app.R
@@ -60,6 +71,29 @@ fun SettingsScreen(
     onRefresh: () -> Unit,
     onLyricsFolder: () -> Unit,
 ) {
+    val context = LocalContext.current
+    fun openUrl(url: String) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (error: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.about_link_error, Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun shareApp() {
+        try {
+            context.startActivity(
+                Intent.createChooser(
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, context.getString(R.string.about_share_text, REPOSITORY_URL))
+                    },
+                    context.getString(R.string.about_share),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (error: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.about_link_error, Toast.LENGTH_SHORT).show()
+        }
+    }
     Column(Modifier.fillMaxSize().background(settings.accent.background)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
@@ -164,6 +198,46 @@ fun SettingsScreen(
                 ) { onChange(settings.copy(motion = it)) }
             }
             item {
+                SettingsSectionTitle(R.string.settings_section_playback, settings)
+            }
+            item {
+                AppearanceSection {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.GraphicEq, null, tint = settings.accent.primary)
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text(stringResource(R.string.crossfade_title), style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.crossfade_help), color = SphereMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(
+                            if (settings.crossfadeSeconds <= 0f) stringResource(R.string.off)
+                            else stringResource(R.string.crossfade_seconds, settings.crossfadeSeconds.toInt()),
+                            color = settings.accent.primary,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
+                    Slider(
+                        value = settings.crossfadeSeconds,
+                        onValueChange = { onChange(settings.copy(crossfadeSeconds = it)) },
+                        valueRange = 0f..12f,
+                        steps = 11,
+                    )
+                }
+            }
+            item {
+                PreferenceSwitch(
+                    title = R.string.gapless_title,
+                    help = R.string.gapless_help,
+                    checked = settings.gaplessPlayback,
+                ) { onChange(settings.copy(gaplessPlayback = it)) }
+            }
+            item {
+                PreferenceSwitch(
+                    title = R.string.play_with_other_apps_title,
+                    help = R.string.play_with_other_apps_help,
+                    checked = settings.playWithOtherApps,
+                ) { onChange(settings.copy(playWithOtherApps = it)) }
+            }
+            item {
                 Text(
                     stringResource(R.string.settings_section_library),
                     color = settings.accent.primary,
@@ -187,6 +261,7 @@ fun SettingsScreen(
                     onLyricsFolder,
                 )
             }
+            item { ExtensionSettingsSection(settings) }
             item {
                 Text(
                     stringResource(R.string.settings_section_account),
@@ -204,13 +279,42 @@ fun SettingsScreen(
                     trailing = "$songCount · $favoriteCount · $playlistCount",
                 )
             }
+            item { SettingsSectionTitle(R.string.settings_section_about, settings) }
             item {
                 SettingsActionRow(
-                    Icons.Rounded.Info,
-                    R.string.app_name,
-                    R.string.app_update_current,
-                    onClick = {},
+                    Icons.Rounded.Info, R.string.about_version, R.string.about_version_help,
+                    onClick = { openUrl(RELEASES_URL) },
                     trailing = com.spheremusic.app.BuildConfig.VERSION_NAME,
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Favorite, R.string.about_github, R.string.about_github_help,
+                    onClick = { openUrl(PROFILE_URL) },
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Share, R.string.about_share, R.string.about_share_help,
+                    onClick = ::shareApp,
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Description, R.string.about_privacy, R.string.about_legal_help,
+                    onClick = { openUrl(PRIVACY_URL) },
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.OpenInNew, R.string.about_terms, R.string.about_legal_help,
+                    onClick = { openUrl(TERMS_URL) },
+                )
+            }
+            item {
+                SettingsActionRow(
+                    Icons.Rounded.Code, R.string.about_license, R.string.about_license_help,
+                    onClick = { openUrl(LICENSE_URL) },
                 )
             }
             item {
@@ -238,6 +342,16 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SettingsSectionTitle(title: Int, settings: VisualSettings) {
+    Text(
+        stringResource(title),
+        color = settings.accent.primary,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+    )
 }
 
 @Composable
@@ -436,6 +550,7 @@ private fun CoverStyleCard(
                     )
                 }
             }
+
         }
         Text(
             stringResource(
@@ -452,3 +567,10 @@ private fun CoverStyleCard(
         )
     }
 }
+
+private const val REPOSITORY_URL = "https://github.com/retr0zer07/Music-Play"
+private const val PROFILE_URL = "https://github.com/retr0zer07"
+private const val RELEASES_URL = "$REPOSITORY_URL/releases/latest"
+private const val PRIVACY_URL = "$REPOSITORY_URL/blob/main/PRIVACY.md"
+private const val TERMS_URL = "$REPOSITORY_URL/blob/main/TERMS.md"
+private const val LICENSE_URL = "$REPOSITORY_URL/blob/main/LICENSE"

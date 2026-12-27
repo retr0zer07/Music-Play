@@ -52,6 +52,9 @@ data class VisualSettings(
     val atmosphere: Float = 0.72f,
     val lrclibLyrics: Boolean = false,
     val onlineMetadata: Boolean = false,
+    val crossfadeSeconds: Float = 0f,
+    val gaplessPlayback: Boolean = true,
+    val playWithOtherApps: Boolean = false,
 )
 
 class VisualSettingsState internal constructor(
@@ -72,6 +75,9 @@ class VisualSettingsState internal constructor(
             .putFloat(KEY_ATMOSPHERE, settings.atmosphere)
             .putBoolean(KEY_LRCLIB_LYRICS, settings.lrclibLyrics)
             .putBoolean(KEY_ONLINE_METADATA, settings.onlineMetadata)
+            .putFloat(KEY_CROSSFADE_SECONDS, settings.crossfadeSeconds)
+            .putBoolean(KEY_GAPLESS_PLAYBACK, settings.gaplessPlayback)
+            .putBoolean(KEY_PLAY_WITH_OTHER_APPS, settings.playWithOtherApps)
             .apply()
     }
 }
@@ -104,12 +110,16 @@ fun rememberVisualSettings(): VisualSettingsState {
                 atmosphere = preferences.getFloat(KEY_ATMOSPHERE, 0.72f).coerceIn(0f, 1f),
                 lrclibLyrics = preferences.getBoolean(KEY_LRCLIB_LYRICS, false),
                 onlineMetadata = preferences.getBoolean(KEY_ONLINE_METADATA, false),
+                crossfadeSeconds = preferences.getFloat(KEY_CROSSFADE_SECONDS, 0f).coerceIn(0f, 12f),
+                gaplessPlayback = preferences.getBoolean(KEY_GAPLESS_PLAYBACK, true),
+                playWithOtherApps = preferences.getBoolean(KEY_PLAY_WITH_OTHER_APPS, false),
             ),
         )
     }
 }
 
-private const val PREFERENCES_NAME = "sphere_appearance"
+internal const val PLAYBACK_PREFERENCES_NAME = "sphere_appearance"
+private const val PREFERENCES_NAME = PLAYBACK_PREFERENCES_NAME
 private const val KEY_ACCENT = "accent"
 private const val KEY_COVER_STYLE = "cover_style"
 private const val KEY_DENSITY = "density"
@@ -118,6 +128,9 @@ private const val KEY_MOTION = "motion"
 private const val KEY_ATMOSPHERE = "atmosphere"
 private const val KEY_LRCLIB_LYRICS = "lrclib_lyrics"
 private const val KEY_ONLINE_METADATA = "online_metadata"
+internal const val KEY_CROSSFADE_SECONDS = "crossfade_seconds"
+internal const val KEY_GAPLESS_PLAYBACK = "gapless_playback"
+internal const val KEY_PLAY_WITH_OTHER_APPS = "play_with_other_apps"
 
 fun VisualSettings.surfaceShape(radius: Int, alternateCut: Boolean = false): Shape = when (surfaceStyle) {
     SurfaceStyle.SOFT -> RoundedCornerShape(radius.dp)

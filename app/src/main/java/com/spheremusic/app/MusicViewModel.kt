@@ -32,6 +32,7 @@ import java.io.IOException
 import java.util.concurrent.ExecutionException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -83,6 +84,8 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
     private var cleared = false
     private var scanJob: Job? = null
     private var lyricsJob: Job? = null
+    private var queueJob: Job? = null
+    private var playbackRestored = false
     private var lyricsSongId: Long? = null
     private val connection = MediaController.Builder(
         application, SessionToken(application, ComponentName(application, PlaybackService::class.java)),
@@ -106,6 +109,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
                 controller = connection.get().also { it.addListener(listener) }
                 mutableState.update { it.copy(ready = true) }
                 syncPlayer()
+                restorePlayback()
             } catch (error: ExecutionException) {
                 report(R.string.connection_error, error)
             } catch (error: InterruptedException) {
@@ -139,6 +143,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
                 mutableState.update { it.copy(songs = songs) }
                 lyricsSongId = null
                 syncPlayer()
+                restorePlayback()
             } catch (error: SecurityException) {
                 report(R.string.library_error, error)
             } catch (error: IOException) {
@@ -153,11 +158,13 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
         val player = controller ?: return
         val index = songs.indexOfFirst { it.id == selected.id }
         if (index == -1) return
+        queueJob?.cancel()
+        playbackRestored = true
         player.shuffleModeEnabled = false
-        player.setMediaItems(songs.map(Song::toMediaItem), index, 0)
-        player.shuffleModeEnabled = shuffled
+        player.setMediaItem(selected.toMediaItem())
         player.prepare()
         player.play()
+        queueJob = fillQueue(songs, index, shuffled)
         syncPlayer()
     }
 
@@ -556,6 +563,44 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
         }
     }
 
+    private fun restorePlayback() {
+        val player = controller ?: return
+        val songs = state.value.songs
+        if (playbackRestored || songs.isEmpty() || player.mediaItemCount > 0) return
+        playbackRestored = true
+        val snapshot = repository.playbackSnapshot() ?: return
+        val index = songs.indexOfFirst { it.id == snapshot.songId }
+        if (index == -1) return
+        queueJob?.cancel()
+        player.shuffleModeEnabled = false
+        player.setMediaItem(songs[index].toMediaItem())
+        player.prepare()
+        player.seekTo(snapshot.positionMs)
+        player.pause()
+        queueJob = fillQueue(songs, index, false)
+        syncPlayer()
+    }
+
+    private fun fillQueue(songs: List<Song>, selectedIndex: Int, shuffled: Boolean): Job =
+        viewModelScope.launch {
+            val player = controller ?: return@launch
+            yield()
+            val before = songs.take(selectedIndex)
+            val after = songs.drop(selectedIndex + 1)
+            var insertAt = 0
+            for (chunk in before.chunked(QUEUE_CHUNK_SIZE)) {
+                player.addMediaItems(insertAt, chunk.map(Song::toMediaItem))
+                insertAt += chunk.size
+                yield()
+            }
+            for (chunk in after.chunked(QUEUE_CHUNK_SIZE)) {
+                player.addMediaItems(chunk.map(Song::toMediaItem))
+                yield()
+            }
+            player.shuffleModeEnabled = shuffled
+            syncPlayer()
+        }
+
     private fun report(message: Int, error: Exception) {
         Log.e("SphereMusic", getApplication<Application>().getString(message), error)
         viewModelScope.launch { messages.send(message) }
@@ -563,8 +608,13 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
 
     override fun onCleared() {
         cleared = true
+        queueJob?.cancel()
         controller?.removeListener(listener)
         MediaController.releaseFuture(connection)
         super.onCleared()
+    }
+
+    private companion object {
+        const val QUEUE_CHUNK_SIZE = 50
     }
 }

@@ -1,6 +1,5 @@
 package com.spheremusic.app.data
 
-import android.media.MediaMetadataRetriever
 import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
@@ -137,34 +136,28 @@ class MusicRepository(private val context: Context) {
                     if (Build.VERSION.SDK_INT >= 29) it.getString(9).orEmpty() else "",
                     preferences.getString("style_${id}", null)
                         ?: preferences.getString("genre_${id}", null)
-                        ?: resolveGenre(
-                            if (genreIndex >= 0) it.getString(genreIndex).orEmpty() else "",
-                            id,
-                            ContentUris.withAppendedId(collection, id),
-                        ),
+                        ?: if (genreIndex >= 0) {
+                            it.getString(genreIndex).takeUnless { genre ->
+                                genre.isNullOrBlank() || genre == "<unknown>"
+                            }.orEmpty()
+                        } else "",
                 )
             }
         }
         result
     }
 
-    private fun resolveGenre(mediaStoreGenre: String, songId: Long, uri: Uri): String {
-        if (mediaStoreGenre.isNotBlank() && mediaStoreGenre != "<unknown>") {
-            return mediaStoreGenre
-        }
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(context, uri)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_GENRE).orEmpty()
-                .also { genre ->
-                    if (genre.isNotBlank()) preferences.edit().putString("genre_$songId", genre).apply()
-                }
-        } catch (error: RuntimeException) {
-            android.util.Log.d("SphereMusic", "Cannot read embedded genre for $uri", error)
-            ""
-        } finally {
-            retriever.release()
-        }
+    fun playbackSnapshot(): PlaybackSnapshot? {
+        val songId = preferences.getLong("playback_song_id", -1)
+        if (songId == -1L) return null
+        return PlaybackSnapshot(songId, preferences.getLong("playback_position_ms", 0).coerceAtLeast(0))
+    }
+
+    fun savePlaybackSnapshot(songId: Long, positionMs: Long) {
+        preferences.edit()
+            .putLong("playback_song_id", songId)
+            .putLong("playback_position_ms", positionMs.coerceAtLeast(0))
+            .apply()
     }
 
     fun saveSongStyle(songId: Long, style: String?) {
@@ -172,6 +165,8 @@ class MusicRepository(private val context: Context) {
             if (style.isNullOrBlank()) remove("style_$songId") else putString("style_$songId", style.trim())
         }.apply()
     }
+
+    data class PlaybackSnapshot(val songId: Long, val positionMs: Long)
 
     suspend fun lyrics(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         val linked = preferences.getString("lyrics_${song.id}", null)

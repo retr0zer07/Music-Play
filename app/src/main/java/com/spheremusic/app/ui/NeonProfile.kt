@@ -29,8 +29,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -43,7 +41,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -70,8 +67,6 @@ import com.spheremusic.app.BuildConfig
 import com.spheremusic.app.R
 import com.spheremusic.app.data.AppRelease
 import com.spheremusic.app.data.AppUpdater
-import com.spheremusic.app.data.ExtensionRegistry
-import com.spheremusic.app.data.ExtensionRegistryStore
 import com.spheremusic.app.data.ProfileSnapshot
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.UpdateDownloadResult
@@ -93,13 +88,7 @@ internal fun NeonProfile(
     val scope = rememberCoroutineScope()
     val updater = remember(context) { AppUpdater(context.applicationContext) }
     val profileStore = remember(context) { ProfileStore(context) }
-    val extensionStore = remember(context) { ExtensionRegistryStore(context) }
     var profile by remember { mutableStateOf(profileStore.snapshot()) }
-    var extensionRegistry by remember { mutableStateOf(extensionStore.saved()) }
-    var extensionUrl by remember { mutableStateOf(extensionRegistry?.url.orEmpty()) }
-    var extensionDialog by remember { mutableStateOf(false) }
-    var extensionLoading by remember { mutableStateOf(false) }
-    var extensionError by remember { mutableStateOf<Int?>(null) }
     var editName by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(profile.name) }
     var photoError by remember { mutableStateOf(false) }
@@ -210,62 +199,6 @@ internal fun NeonProfile(
                         color = if (it == R.string.app_update_error) MaterialTheme.colorScheme.error else SphereMuted,
                         style = MaterialTheme.typography.bodySmall,
                     )
-                }
-            }
-        }
-        item("extensions") {
-            Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
-                    .background(Color.White.copy(alpha = 0.045f)).padding(16.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Extension, null, tint = settings.accent.primary)
-                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                        Text(stringResource(R.string.extensions_title), fontWeight = FontWeight.Bold)
-                        Text(
-                            stringResource(
-                                if (extensionRegistry == null) R.string.extensions_empty
-                                else R.string.extensions_count, extensionRegistry?.extensions?.size ?: 0,
-                            ),
-                            color = SphereMuted,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    TextButton(onClick = {
-                        extensionUrl = extensionRegistry?.url.orEmpty()
-                        extensionError = null
-                        extensionDialog = true
-                    }) {
-                        Text(stringResource(if (extensionRegistry == null) R.string.extensions_add else R.string.extensions_manage))
-                    }
-                }
-                extensionRegistry?.extensions?.forEach { extension ->
-                    Row(
-                        Modifier.fillMaxWidth().padding(top = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(extension.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                stringResource(
-                                    if (extension.compatible) R.string.extension_compatible
-                                    else R.string.extension_needs_adapter,
-                                    extension.sourceType.uppercase(),
-                                ),
-                                color = if (extension.compatible) settings.accent.primary else SphereMuted,
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        Switch(
-                            checked = extension.enabled,
-                            onCheckedChange = { enabled ->
-                                if (!extension.compatible) return@Switch
-                                extensionStore.setEnabled(extension.id, enabled)
-                                extensionRegistry = extensionStore.saved()
-                            },
-                            enabled = extension.compatible,
-                        )
-                    }
                 }
             }
         }
@@ -420,78 +353,6 @@ internal fun NeonProfile(
             dismissButton = {
                 TextButton(onClick = { updatePermissionIntent = null }) {
                     Text(stringResource(R.string.cancel))
-                }
-            },
-        )
-    }
-    if (extensionDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!extensionLoading) extensionDialog = false },
-            title = { Text(stringResource(R.string.extensions_registry_title)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.extensions_registry_help), style = MaterialTheme.typography.bodySmall)
-                    TextField(
-                        value = extensionUrl,
-                        onValueChange = { extensionUrl = it },
-                        Modifier.fillMaxWidth().padding(top = 12.dp),
-                        singleLine = true,
-                        label = { Text(stringResource(R.string.extensions_registry_url)) },
-                        enabled = !extensionLoading,
-                    )
-                    extensionError?.let {
-                        Text(
-                            stringResource(it),
-                            Modifier.padding(top = 10.dp),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                    }
-                    if (extensionLoading) {
-                        CircularProgressIndicator(Modifier.padding(top = 14.dp).size(28.dp), strokeWidth = 2.dp)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = extensionUrl.trim().isNotEmpty() && !extensionLoading,
-                    onClick = {
-                        extensionLoading = true
-                        extensionError = null
-                        scope.launch {
-                            try {
-                                extensionRegistry = extensionStore.add(extensionUrl)
-                                extensionDialog = false
-                            } catch (error: IllegalArgumentException) {
-                                extensionError = R.string.extensions_registry_invalid
-                            } catch (error: org.json.JSONException) {
-                                extensionError = R.string.extensions_registry_invalid
-                            } catch (error: SecurityException) {
-                                extensionError = R.string.extensions_registry_error
-                            } catch (error: IOException) {
-                                extensionError = R.string.extensions_registry_error
-                            } finally {
-                                extensionLoading = false
-                            }
-                        }
-                    },
-                ) { Text(stringResource(R.string.extensions_import)) }
-            },
-            dismissButton = {
-                TextButton(enabled = !extensionLoading, onClick = {
-                    if (extensionRegistry != null) {
-                        extensionStore.remove()
-                        extensionRegistry = null
-                        extensionDialog = false
-                    } else extensionDialog = false
-                }) {
-                    Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp))
-                    Text(
-                        stringResource(
-                            if (extensionRegistry == null) R.string.cancel else R.string.extensions_remove,
-                        ),
-                        Modifier.padding(start = 6.dp),
-                    )
                 }
             },
         )

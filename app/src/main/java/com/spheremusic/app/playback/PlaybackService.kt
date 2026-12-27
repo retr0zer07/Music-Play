@@ -3,6 +3,7 @@ package com.spheremusic.app.playback
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -26,6 +27,10 @@ import com.spheremusic.app.data.MusicRepository
 import com.spheremusic.app.data.PlaylistStore
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.Song
+import com.spheremusic.app.ui.KEY_CROSSFADE_SECONDS
+import com.spheremusic.app.ui.KEY_GAPLESS_PLAYBACK
+import com.spheremusic.app.ui.KEY_PLAY_WITH_OTHER_APPS
+import com.spheremusic.app.ui.PLAYBACK_PREFERENCES_NAME
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -47,10 +52,22 @@ class PlaybackService : MediaLibraryService() {
     private var listeningTitle = ""
     private var listeningArtist = ""
     private var pendingListeningMs = 0L
+    private var lastPlaybackPersistAt = 0L
+    private var crossfadeMs = 0L
+    private var transitionStartedAt = 0L
+    private var exoPlayer: ExoPlayer? = null
+    private lateinit var playbackPreferences: SharedPreferences
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == KEY_CROSSFADE_SECONDS || key == KEY_GAPLESS_PLAYBACK || key == KEY_PLAY_WITH_OTHER_APPS) {
+            applyPlaybackSettings()
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         EqualizerControl.initialize(this)
+        playbackPreferences = getSharedPreferences(PLAYBACK_PREFERENCES_NAME, Context.MODE_PRIVATE)
+        playbackPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         val player = ExoPlayer.Builder(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
@@ -59,6 +76,8 @@ class PlaybackService : MediaLibraryService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
+        exoPlayer = player
+        applyPlaybackSettings(player)
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 EqualizerControl.attach(audioSessionId)
@@ -69,10 +88,22 @@ class PlaybackService : MediaLibraryService() {
                 listeningItemId = mediaItem?.mediaId
                 listeningTitle = mediaItem?.mediaMetadata?.title?.toString().orEmpty()
                 listeningArtist = mediaItem?.mediaMetadata?.artist?.toString().orEmpty()
+                transitionStartedAt = SystemClock.elapsedRealtime()
+                player.volume = if (crossfadeMs > 0 && player.isPlaying) 0f else 1f
+                persistPlayback(player)
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) flushListening()
+                persistPlayback(player)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                persistPlayback(player)
             }
         })
         EqualizerControl.attach(player.audioSessionId)
@@ -99,7 +130,7 @@ class PlaybackService : MediaLibraryService() {
         serviceScope.launch {
             var previousTick = SystemClock.elapsedRealtime()
             while (true) {
-                delay(1_000)
+                delay(100)
                 val now = SystemClock.elapsedRealtime()
                 val elapsed = (now - previousTick).coerceIn(0, 5_000)
                 previousTick = now
@@ -111,6 +142,8 @@ class PlaybackService : MediaLibraryService() {
                     }
                     pendingListeningMs += elapsed
                     if (pendingListeningMs >= 5_000) flushListening()
+                    if (now - lastPlaybackPersistAt >= 5_000) persistPlayback(player)
+                    applyCrossfadeVolume(player, now)
                 }
             }
         }
@@ -122,6 +155,40 @@ class PlaybackService : MediaLibraryService() {
             profileStore.recordListening(songId, listeningTitle, listeningArtist, pendingListeningMs)
         }
         pendingListeningMs = 0
+    }
+
+    private fun persistPlayback(player: Player) {
+        val songId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        repository.savePlaybackSnapshot(songId, player.currentPosition.coerceAtLeast(0))
+        lastPlaybackPersistAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun applyPlaybackSettings(player: ExoPlayer? = null) {
+        val activePlayer = player ?: exoPlayer ?: return
+        val playWithOtherApps = playbackPreferences.getBoolean(KEY_PLAY_WITH_OTHER_APPS, false)
+        activePlayer.setAudioAttributes(
+            AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
+            !playWithOtherApps,
+        )
+        activePlayer.skipSilenceEnabled = playbackPreferences.getBoolean(KEY_GAPLESS_PLAYBACK, true)
+        crossfadeMs = (playbackPreferences.getFloat(KEY_CROSSFADE_SECONDS, 0f) * 1_000).toLong()
+        if (crossfadeMs == 0L) activePlayer.volume = 1f
+    }
+
+    private fun applyCrossfadeVolume(player: ExoPlayer, now: Long) {
+        if (crossfadeMs == 0L) {
+            if (player.volume != 1f) player.volume = 1f
+            return
+        }
+        val elapsedSinceTransition = (now - transitionStartedAt).coerceAtLeast(0)
+        val fadeIn = if (transitionStartedAt > 0 && elapsedSinceTransition < crossfadeMs) {
+            (elapsedSinceTransition.toFloat() / crossfadeMs).coerceIn(0f, 1f)
+        } else 1f
+        val remaining = (player.duration.takeIf { it > 0 } ?: C.TIME_UNSET) - player.currentPosition
+        val fadeOut = if (remaining in 0 until crossfadeMs) {
+            (remaining.toFloat() / crossfadeMs).coerceIn(0f, 1f)
+        } else 1f
+        player.volume = minOf(fadeIn, fadeOut)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
@@ -273,13 +340,16 @@ class PlaybackService : MediaLibraryService() {
     }
 
     override fun onDestroy() {
+        session?.player?.let(::persistPlayback)
         flushListening()
         EqualizerControl.release()
+        playbackPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
         session?.run {
             player.release()
             release()
         }
         session = null
+        exoPlayer = null
         serviceScope.cancel()
         super.onDestroy()
     }

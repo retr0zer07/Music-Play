@@ -330,8 +330,8 @@ Esta primera versión no incluye streaming completo, descargas de música/letras
 ecualizador, playlists editables ni lectura de letras incrustadas en formatos
 distintos de USLT MP3. La pestaña Streaming ofrece previews autorizados. Los
 formatos de audio reproducibles dependen de los decodificadores de Android/Media3.
-La cola se mantiene mientras el servicio está activo; no se restaura después de
-que Android termina el proceso.
+La última canción y su posición se restauran en pausa al volver a abrir la app.
+La cola se reconstruye a partir de la biblioteca cuando el proceso fue cerrado.
 
 Antes de distribuir, comprobar en un teléfono Android 8 y uno Android 13+:
 
