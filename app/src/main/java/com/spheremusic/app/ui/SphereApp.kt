@@ -580,6 +580,8 @@ fun SphereApp(
                     if (state.loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 when {
+                    // Streaming draws its own results and empty states above.
+                    section == 1 && exploreStreaming -> Unit
                     section == 2 && playlist == null -> {
                         Column {
                             Text(
