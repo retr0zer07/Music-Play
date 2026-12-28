@@ -205,7 +205,7 @@ fun SongRow(
         }
         if (selected) PlaybackEqualizer(playing, song, Modifier.size(22.dp))
         else Text(formatTime(song.durationMs), color = SphereMuted, style = MaterialTheme.typography.labelSmall)
-        if (batchSelected == null) FavoriteButton(favorite, onFavorite)
+        if (batchSelected == null && !song.isOnline) FavoriteButton(favorite, onFavorite)
         if (onMore != null && batchSelected == null) IconButton(onMore) {
             Icon(Icons.Rounded.MoreVert, stringResource(R.string.song_actions, song.title))
         }

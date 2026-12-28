@@ -86,8 +86,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.structuralEqualityPolicy
-import androidx.media3.common.MediaItem
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,11 +108,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.spheremusic.app.MusicState
 import com.spheremusic.app.R
+import com.spheremusic.app.data.OnlineTrack
 import com.spheremusic.app.data.Song
 import com.spheremusic.app.data.SongOrder
 import com.spheremusic.app.data.Playlist
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.musicStyle
+import com.spheremusic.app.data.toSong
 import coil.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.Flow
 
@@ -193,6 +193,7 @@ fun SphereApp(
     onPlayNextSongs: (List<Song>) -> Unit = {},
     onShareSongs: (List<Song>) -> Unit = {},
     onSpotify: () -> Unit = {},
+    onDownload: (OnlineTrack) -> Unit = {},
     playbackPosition: () -> Long = { state.positionMs },
 ) {
     val accent = visualSettings.accent.primary
@@ -234,15 +235,6 @@ fun SphereApp(
     }
     LaunchedEffect(section) {
         if (section == 0) profilePhotoUri = profileStore.snapshot().photoUri
-    }
-    var previewTrack by remember { mutableStateOf<com.spheremusic.app.data.OnlineTrack?>(null) }
-    val previewPlayer = remember { ExoPlayer.Builder(context).build() }
-    LaunchedEffect(section, exploreStreaming) {
-        if (section != 1 || !exploreStreaming) previewPlayer.pause()
-        if (section == 1 && exploreStreaming && state.playing) onToggle()
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) {
-        onDispose(previewPlayer::release)
     }
     fun selectSong(song: Song) {
         selectedIds = if (song.id in selectedIds) selectedIds.filterNot { it == song.id }.toLongArray() else selectedIds + song.id
@@ -299,7 +291,7 @@ fun SphereApp(
         bottomBar = {
             if (permission && !appearanceOpen) {
                 Column {
-                    if (!(section == 1 && exploreStreaming)) state.current?.let { song ->
+                    state.current?.let { song ->
                         MiniPlayer(song, state.playing, playbackPosition, state.durationMs, { playerOpen = true }, onToggle, onNext)
                     }
                     Row(
@@ -467,12 +459,17 @@ fun SphereApp(
                         color = visualSettings.accent.background,
                     ) {
                         OnlineExplore(
-                            onPreview = { track ->
-                                previewPlayer.setMediaItem(MediaItem.fromUri(track.previewUrl ?: return@OnlineExplore))
-                                previewPlayer.prepare()
-                                previewPlayer.play()
-                                previewTrack = track
+                            onPlay = { track, results ->
+                                val selected = track.toSong()
+                                if (state.ready && selected != null) {
+                                    // Previews play alone so 30-second clips never interrupt a queue of full songs.
+                                    val queue = if (track.fullTrack) {
+                                        results.filter { it.fullTrack }.mapNotNull { it.toSong() }
+                                    } else listOf(selected)
+                                    onPlay(queue, selected, false)
+                                }
                             },
+                            onDownload = onDownload,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }

@@ -174,7 +174,7 @@ fun PlayerScreen(
                             textAlign = TextAlign.Center,
                             style = MaterialTheme.typography.labelSmall, letterSpacing = 2.sp, color = SphereMuted,
                         )
-                        Text(stringResource(R.string.local_playback),
+                        Text(stringResource(if (song.isOnline) R.string.explore_streaming else R.string.local_playback),
                             style = MaterialTheme.typography.labelSmall, color = accent,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -392,6 +392,9 @@ fun PlayerScreen(
                             state.lyricsLoading -> item(key = "lyrics-loading") {
                                 Box(Modifier.fillMaxWidth().height(160.dp).background(lyricsSurface),
                                     contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                            }
+                            lyrics == null && song.isOnline -> item(key = "lyrics-online") {
+                                EmptyState(R.string.no_lyrics, null, Modifier.background(lyricsSurface))
                             }
                             lyrics == null -> item(key = "lyrics-setup") {
                                 Column(

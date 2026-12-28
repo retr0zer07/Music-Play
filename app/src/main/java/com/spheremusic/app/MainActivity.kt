@@ -37,6 +37,7 @@ import com.spheremusic.app.ui.SphereApp
 import com.spheremusic.app.ui.SphereTheme
 import com.spheremusic.app.ui.hideStatusBar
 import com.spheremusic.app.data.CopiedLyrics
+import com.spheremusic.app.data.OnlineTrack
 import com.spheremusic.app.data.Song
 import com.spheremusic.app.ui.LocalArtworkBackground
 import com.spheremusic.app.ui.rememberArtworkBackground
@@ -46,6 +47,7 @@ import com.spheremusic.app.ui.OnboardingScreen
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.SpotifyAuth
 import com.spheremusic.app.data.SpotifyImporter
+import com.spheremusic.app.download.TrackDownloadService
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
@@ -156,6 +158,15 @@ class MainActivity : ComponentActivity() {
                     if (granted && songs.isNotEmpty()) model.requestDeletions(songs)
                     else if (!granted) model.deletionError(SecurityException("Storage write permission denied"))
                 }
+                var pendingDownload by remember { mutableStateOf<OnlineTrack?>(null) }
+                val downloadPermission = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission(),
+                ) { granted ->
+                    val track = pendingDownload
+                    pendingDownload = null
+                    if (granted && track != null) TrackDownloadService.enqueue(this, track)
+                    else if (!granted) model.downloadPermissionDenied()
+                }
                 LaunchedEffect(model) {
                     model.deletions.collect { sender ->
                         try {
@@ -249,6 +260,12 @@ class MainActivity : ComponentActivity() {
                         if (clientId.isNotBlank()) {
                             startActivity(Intent(Intent.ACTION_VIEW, SpotifyAuth.authorizationUrl(this, clientId)))
                         }
+                    },
+                    onDownload = { track ->
+                        if (Build.VERSION.SDK_INT <= 28 && !hasPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)) {
+                            pendingDownload = track
+                            downloadPermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                        } else TrackDownloadService.enqueue(this, track)
                     },
                     onPasteLyrics = ::readCopiedText,
                     onSaveCopiedLyrics = model::saveCopiedLyrics,

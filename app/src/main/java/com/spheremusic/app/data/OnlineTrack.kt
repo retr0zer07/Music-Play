@@ -1,5 +1,8 @@
 package com.spheremusic.app.data
 
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+
 data class OnlineTrack(
     val id: String,
     val title: String,
@@ -9,7 +12,13 @@ data class OnlineTrack(
     val previewUrl: String?,
     val provider: String = "iTunes",
     val fullTrack: Boolean = false,
+    val canDownload: Boolean = false,
+    val durationMs: Long = 0,
 )
+
+/** MediaStore ids are positive, so negative ids identify online songs without colliding with local ones. */
+internal fun onlineSongId(trackId: String): Long =
+    ByteBuffer.wrap(MessageDigest.getInstance("SHA-256").digest(trackId.toByteArray())).long or Long.MIN_VALUE
 
 object OnlineTrackJson {
     fun parseSearch(json: String, limit: Int = 30): List<OnlineTrack> {

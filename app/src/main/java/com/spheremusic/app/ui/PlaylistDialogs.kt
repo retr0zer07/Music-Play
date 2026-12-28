@@ -67,6 +67,8 @@ fun SongActionsDialog(
         text = {
             Column {
                 if (canPlayNext) TextButton(onPlayNext) { Text(stringResource(R.string.play_next)) }
+                // The remaining actions need a file on the device.
+                if (song.isOnline) return@Column
                 TextButton(onShare) { Text(stringResource(R.string.share_song)) }
                 TextButton(onSelect) { Text(stringResource(R.string.select_songs)) }
                 TextButton(onStyle) { Text(stringResource(R.string.style_edit)) }

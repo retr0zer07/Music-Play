@@ -27,6 +27,8 @@ import com.spheremusic.app.data.Playlist
 import com.spheremusic.app.data.PlaylistStore
 import com.spheremusic.app.data.CopiedLyrics
 import com.spheremusic.app.data.AmbiguousLyricsException
+import com.spheremusic.app.data.TrackDownloadState
+import com.spheremusic.app.data.toOnlineSong
 import com.spheremusic.app.playback.PlaybackService
 import java.io.IOException
 import java.util.concurrent.ExecutionException
@@ -40,6 +42,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -118,6 +121,12 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
             }
         }, ContextCompat.getMainExecutor(application))
         viewModelScope.launch {
+            TrackDownloadState.completed.drop(1).collect {
+                refresh()
+                messages.send(R.string.download_saved)
+            }
+        }
+        viewModelScope.launch {
             while (true) {
                 controller?.let { player ->
                     mutableState.update { it.copy(positionMs = player.currentPosition.coerceAtLeast(0)) }
@@ -137,7 +146,8 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
                 val ids = songs.map { it.id.toString() }.toSet()
                 controller?.let { player ->
                     for (index in player.mediaItemCount - 1 downTo 0) {
-                        if (player.getMediaItemAt(index).mediaId !in ids) player.removeMediaItem(index)
+                        val item = player.getMediaItemAt(index)
+                        if (item.mediaId !in ids && item.toOnlineSong() == null) player.removeMediaItem(index)
                     }
                 }
                 mutableState.update { it.copy(songs = songs) }
@@ -282,6 +292,9 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
 
     fun deletionError(error: Exception) = report(R.string.delete_error, error)
     fun shareError(error: Exception) = report(R.string.share_error, error)
+
+    fun downloadPermissionDenied() =
+        report(R.string.download_permission_error, SecurityException("Storage write permission denied"))
 
     fun requestDeletion(song: Song) {
         requestDeletions(listOf(song))
@@ -526,7 +539,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
     private fun syncPlayer() {
         val player = controller ?: return
         val songsById = state.value.songs.associateBy { it.id.toString() }
-        val current = songsById[player.currentMediaItem?.mediaId]
+        val current = player.currentMediaItem?.let { songsById[it.mediaId] ?: it.toOnlineSong() }
         val duration = player.duration.takeUnless { it == C.TIME_UNSET || it < 0 } ?: current?.durationMs ?: 0
         mutableState.update {
             it.copy(
@@ -534,7 +547,7 @@ class MusicViewModel(application: Application, private val savedState: SavedStat
                 positionMs = player.currentPosition.coerceAtLeast(0), durationMs = duration,
                 shuffle = player.shuffleModeEnabled, repeat = player.repeatMode,
                 queue = (0 until player.mediaItemCount).mapNotNull { index ->
-                    songsById[player.getMediaItemAt(index).mediaId]
+                    player.getMediaItemAt(index).let { item -> songsById[item.mediaId] ?: item.toOnlineSong() }
                 },
             )
         }

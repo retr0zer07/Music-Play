@@ -15,6 +15,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,23 +42,57 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.spheremusic.app.R
+import com.spheremusic.app.data.ArchiveMusicClient
 import com.spheremusic.app.data.ExtensionMusicClient
 import com.spheremusic.app.data.ExtensionRegistryStore
 import com.spheremusic.app.data.OnlineCatalogClient
 import com.spheremusic.app.data.OnlineTrack
+import com.spheremusic.app.data.TrackDownload
+import com.spheremusic.app.data.TrackDownloadState
+import com.spheremusic.app.data.TrackDownloader
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONException
+
+/** Queries every source at once. A failing source is skipped unless all of them fail. */
+private suspend fun searchSources(sources: List<suspend () -> List<OnlineTrack>>): List<OnlineTrack> = coroutineScope {
+    val answers = sources.map { source ->
+        async {
+            try {
+                source()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: IOException) {
+                null
+            } catch (error: JSONException) {
+                null
+            } catch (error: IllegalStateException) {
+                null
+            }
+        }
+    }.awaitAll()
+    if (answers.all { it == null }) throw IOException("No online source is available")
+    answers.filterNotNull().flatten().distinctBy { it.id }.sortedByDescending { it.fullTrack }
+}
 
 @Composable
 internal fun OnlineExplore(
-    onPreview: (OnlineTrack) -> Unit,
+    onPlay: (track: OnlineTrack, results: List<OnlineTrack>) -> Unit,
+    onDownload: (OnlineTrack) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -66,6 +103,12 @@ internal fun OnlineExplore(
     var failed by remember { mutableStateOf(false) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
+    val downloader = remember(context) { TrackDownloader(context.applicationContext) }
+    val downloads by TrackDownloadState.downloads.collectAsStateWithLifecycle()
+    LaunchedEffect(results) {
+        val ids = results.filter { it.canDownload }.map { it.id }
+        if (ids.isNotEmpty()) TrackDownloadState.syncSaved(ids, downloader.existing(ids))
+    }
     fun search() {
         searchJob?.cancel()
         searchJob = scope.launch {
@@ -75,23 +118,25 @@ internal fun OnlineExplore(
             results = try {
                 val extensions = extensionStore.saved()?.extensions.orEmpty()
                     .filter { it.enabled && it.compatible }
-                buildList {
-                    addAll(runCatching { OnlineCatalogClient.search(query) }.getOrElse { emptyList() })
-                    extensions.forEach { extension ->
-                        addAll(runCatching { ExtensionMusicClient.search(extension, query) }.getOrElse { emptyList() })
-                    }
-                }
+                searchSources(
+                    extensions.map { extension -> suspend { ExtensionMusicClient.search(extension, query) } } +
+                        suspend { ArchiveMusicClient.search(query) } +
+                        suspend { OnlineCatalogClient.search(query) },
+                )
             } catch (error: IOException) {
-                failed = true
-                emptyList()
-            } catch (error: IllegalStateException) {
                 failed = true
                 emptyList()
             }
             loading = false
         }
     }
-    LaunchedEffect(query) { if (query.trim().length >= 2) search() else results = emptyList() }
+    LaunchedEffect(query) {
+        if (query.trim().length >= 2) search() else {
+            searchJob?.cancel()
+            loading = false
+            results = emptyList()
+        }
+    }
 
     Column(modifier) {
         TextField(
@@ -122,7 +167,7 @@ internal fun OnlineExplore(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 items(results, key = { it.id }) { track ->
-                    OnlineTrackRow(track) { onPreview(track) }
+                    OnlineTrackRow(track, downloads[track.id], { onPlay(track, results) }, { onDownload(track) })
                 }
             }
         }
@@ -130,11 +175,16 @@ internal fun OnlineExplore(
 }
 
 @Composable
-private fun OnlineTrackRow(track: OnlineTrack, onPreview: () -> Unit) {
+private fun OnlineTrackRow(
+    track: OnlineTrack,
+    download: TrackDownload?,
+    onPlay: () -> Unit,
+    onDownload: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(Color.White.copy(alpha = 0.045f))
-            .clickable(onClick = onPreview)
+            .clickable(onClick = onPlay)
             .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -155,12 +205,46 @@ private fun OnlineTrackRow(track: OnlineTrack, onPreview: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        IconButton(onPreview) {
+        if (track.canDownload) DownloadButton(track, download, onDownload)
+        IconButton(onPlay) {
             Icon(
                 Icons.Rounded.PlayArrow,
                 stringResource(if (track.fullTrack) R.string.play else R.string.play_preview),
                 tint = MaterialTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+@Composable
+private fun DownloadButton(track: OnlineTrack, download: TrackDownload?, onDownload: () -> Unit) {
+    when (download) {
+        TrackDownload.Queued, is TrackDownload.Running -> {
+            val description = stringResource(R.string.download_cancel, track.title)
+            IconButton(
+                { TrackDownloadState.cancel(track.id) },
+                Modifier.semantics { contentDescription = description },
+            ) {
+                val percent = (download as? TrackDownload.Running)?.percent
+                if (percent == null) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                else CircularProgressIndicator({ percent / 100f }, Modifier.size(22.dp), strokeWidth = 2.dp)
+            }
+        }
+        TrackDownload.Done -> Icon(
+            Icons.Rounded.DownloadDone,
+            stringResource(R.string.download_done, track.title),
+            Modifier.padding(12.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        TrackDownload.Failed -> IconButton(onDownload) {
+            Icon(
+                Icons.Rounded.ErrorOutline,
+                stringResource(R.string.download_retry, track.title),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+        null -> IconButton(onDownload) {
+            Icon(Icons.Rounded.Download, stringResource(R.string.download_track, track.title), tint = SphereMuted)
         }
     }
 }

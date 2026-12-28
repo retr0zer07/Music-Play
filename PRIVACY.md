@@ -13,7 +13,9 @@ datos de la aplicación.
 
 Las funciones opcionales pueden contactar GitHub para comprobar actualizaciones,
 los proveedores de metadatos o letras, y los registros de extensiones autorizados
-por el usuario. Sphere Music no almacena claves ni credenciales de dichas
+por el usuario. Al buscar en Streaming, el texto de la búsqueda se envía a
+Internet Archive, iTunes y las extensiones habilitadas; reproducir o descargar
+una canción contacta con el servidor que la aloja. Sphere Music no almacena claves ni credenciales de dichas
 funciones fuera del teléfono.
 
 ## Compartir

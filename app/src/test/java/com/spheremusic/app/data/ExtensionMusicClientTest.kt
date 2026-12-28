@@ -1,6 +1,7 @@
 package com.spheremusic.app.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -28,6 +29,17 @@ class ExtensionMusicClientTest {
         assertEquals("https://music.example/stream/42", tracks.single().previewUrl)
         assertTrue(tracks.single().fullTrack)
         assertEquals("Mi música", tracks.single().provider)
+        assertFalse(tracks.single().canDownload)
+    }
+
+    @Test
+    fun allowsDownloadsOnlyWhenTheExtensionDeclaresThem() {
+        val tracks = ExtensionMusicClient.parseResults(
+            extension.copy(canDownload = true),
+            """{"results":[{"id":"42","title":"Noche","artist":"Sphere"}]}""",
+        )
+
+        assertTrue(tracks.single().canDownload)
     }
 
     @Test

@@ -52,6 +52,7 @@ object ExtensionMusicClient {
                 previewUrl = playbackUrl,
                 provider = extension.name,
                 fullTrack = true,
+                canDownload = extension.canDownload,
             )
         }
     }

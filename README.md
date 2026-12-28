@@ -86,7 +86,10 @@ cuando el archivo no tiene una portada disponible.
   Copia el texto que quieras y vuelve a Sphere Music para revisarlo, editarlo
   y guardarlo como letra de la canción buscada.
 - Sin anuncios, cuentas ni servidores propios. El acceso a Internet es opcional
-  y solo se usa para LRCLIB o MusicBrainz/Cover Art Archive cuando lo activas.
+  y solo se usa para la pestaña Streaming, las actualizaciones, y LRCLIB o
+  MusicBrainz/Cover Art Archive cuando los activas.
+- **Streaming y descargas** de canciones completas con licencia abierta desde
+  Internet Archive y desde extensiones compatibles.
 
 ## Descargar e instalar en Android
 
@@ -104,6 +107,26 @@ Las versiones etiquetadas `v*` también publican el APK en
 [Releases](https://github.com/retr0zer07/Music-Play/releases), sin necesidad de
 descargar un artifact. GitHub aloja el código y el APK, **no ejecuta la app**;
 GitHub Pages no es necesario para una aplicación nativa.
+
+### Streaming y descargas
+
+En **Explorar → Streaming**, busca una canción o artista. Los resultados de
+Internet Archive (obras con licencia declarada y conciertos de su archivo de
+música en vivo) y de tus extensiones son canciones completas; los de iTunes son
+previews de 30 segundos y no se descargan.
+
+- Al tocar una canción completa, los demás resultados completos forman la cola.
+  Suena en segundo plano y con los controles de la notificación, igual que la
+  música local. La siguiente canción se carga antes de que termine la actual.
+- Se mantienen hasta dos minutos de audio en memoria y hasta 512 MB en caché
+  para tolerar cortes breves de red. Un corte más largo sí detiene el audio.
+- El botón de descarga guarda el archivo en `Music/Sphere Music`, y aparece en tu
+  biblioteca. Si la conexión se corta, la descarga se reanuda; un archivo
+  incompleto nunca se guarda. Toca el progreso para cancelar.
+- Los MP3 sin etiquetas reciben título, artista, álbum y portada.
+
+Favoritos y playlists son para música del dispositivo: descarga la canción para
+usarlos. La licencia de cada obra la declara quien la publica en Internet Archive.
 
 ### Registros de extensiones
 
@@ -137,7 +160,8 @@ Las extensiones compatibles pueden habilitarse individualmente; esta versión
 se buscan junto con el catálogo de previews. El endpoint `search` recibe
 `?q=...` y debe devolver `{"results":[{"id":"...","title":"...","artist":"...",
 "album":"...","artworkUrl":"https://...","streamUrl":"https://..."}]}`.
-`streamUrl` puede omitirse si `endpoints.stream` contiene `{id}`. Sphere solo
+`streamUrl` puede omitirse si `endpoints.stream` contiene `{id}`. El botón de
+descarga solo aparece si el proveedor declara `"download": true`. Sphere solo
 acepta resultados y streams HTTPS; no ejecuta código de terceros.
 
 ### Actualizaciones desde la app
@@ -326,11 +350,11 @@ antes de instalar otra, perdiéndose favoritos y vínculos de letras.
 
 ## Alcance y comprobación en dispositivo
 
-Esta primera versión no incluye streaming completo, descargas de música/letras,
+Esta primera versión no incluye descargas de letras,
 ecualizador, playlists editables ni lectura de letras incrustadas en formatos
-distintos de USLT MP3. La pestaña Streaming ofrece previews autorizados. Los
-formatos de audio reproducibles dependen de los decodificadores de Android/Media3.
-La última canción y su posición se restauran en pausa al volver a abrir la app.
+distintos de USLT MP3. El streaming admite archivos de audio directos, no HLS ni
+DASH. Los formatos reproducibles dependen de los decodificadores de Android/Media3.
+La última canción local y su posición se restauran en pausa al volver a abrir la app.
 La cola se reconstruye a partir de la biblioteca cuando el proceso fue cerrado.
 
 Antes de distribuir, comprobar en un teléfono Android 8 y uno Android 13+:

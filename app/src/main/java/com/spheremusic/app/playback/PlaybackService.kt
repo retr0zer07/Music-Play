@@ -10,6 +10,7 @@ import androidx.media3.common.C
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
@@ -27,6 +28,7 @@ import com.spheremusic.app.data.MusicRepository
 import com.spheremusic.app.data.PlaylistStore
 import com.spheremusic.app.data.ProfileStore
 import com.spheremusic.app.data.Song
+import com.spheremusic.app.data.toOnlineSong
 import com.spheremusic.app.ui.KEY_CROSSFADE_SECONDS
 import com.spheremusic.app.ui.KEY_GAPLESS_PLAYBACK
 import com.spheremusic.app.ui.KEY_PLAY_WITH_OTHER_APPS
@@ -55,6 +57,7 @@ class PlaybackService : MediaLibraryService() {
     private var lastPlaybackPersistAt = 0L
     private var crossfadeMs = 0L
     private var transitionStartedAt = 0L
+    private var skippedStreams = 0
     private var exoPlayer: ExoPlayer? = null
     private lateinit var playbackPreferences: SharedPreferences
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -69,12 +72,13 @@ class PlaybackService : MediaLibraryService() {
         playbackPreferences = getSharedPreferences(PLAYBACK_PREFERENCES_NAME, Context.MODE_PRIVATE)
         playbackPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         val player = ExoPlayer.Builder(this)
+            .withStreaming(this)
             .setAudioAttributes(
                 AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
                 true,
             )
             .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exoPlayer = player
         applyPlaybackSettings(player)
@@ -96,6 +100,24 @@ class PlaybackService : MediaLibraryService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (!isPlaying) flushListening()
                 persistPlayback(player)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) skippedStreams = 0
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // A removed online file should not stop the queue; lost connections keep the position to retry.
+                val unavailable = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                val online = player.currentMediaItem?.toOnlineSong() != null
+                if (online && unavailable && player.hasNextMediaItem() && skippedStreams < MAX_SKIPPED_STREAMS) {
+                    skippedStreams++
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
             }
 
             override fun onPositionDiscontinuity(
@@ -158,7 +180,8 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun persistPlayback(player: Player) {
-        val songId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        // Only library songs can be restored after the process ends.
+        val songId = player.currentMediaItem?.mediaId?.toLongOrNull()?.takeIf { it >= 0 } ?: return
         repository.savePlaybackSnapshot(songId, player.currentPosition.coerceAtLeast(0))
         lastPlaybackPersistAt = SystemClock.elapsedRealtime()
     }
@@ -246,8 +269,15 @@ class PlaybackService : MediaLibraryService() {
             mediaItems: List<MediaItem>,
         ): ListenableFuture<List<MediaItem>> =
             resultFuture {
-                val songs = repository.songs().associateBy { it.id.toString() }
-                mediaItems.mapNotNull { item -> songs[item.mediaId]?.let(::playable) }
+                // Only this app may queue network audio; other controllers are limited to the library.
+                val online = if (controller.packageName == packageName) {
+                    mediaItems.mapNotNull(MediaItem::toOnlineSong).associateBy { it.id.toString() }
+                } else emptyMap()
+                val songs = if (mediaItems.all { it.mediaId in online }) emptyMap()
+                    else repository.songs().associateBy { it.id.toString() }
+                mediaItems.mapNotNull { item ->
+                    online[item.mediaId]?.toMediaItem() ?: songs[item.mediaId]?.let(::playable)
+                }
             }
 
         private suspend fun children(parentId: String): List<MediaItem> {
@@ -363,5 +393,6 @@ class PlaybackService : MediaLibraryService() {
         const val SONG_PREFIX = "song:"
         const val ALBUM_PREFIX = "album:"
         const val PLAYLIST_PREFIX = "playlist:"
+        const val MAX_SKIPPED_STREAMS = 3
     }
 }

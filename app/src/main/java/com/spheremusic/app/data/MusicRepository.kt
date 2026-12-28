@@ -170,7 +170,9 @@ class MusicRepository(private val context: Context) {
 
     suspend fun lyrics(song: Song): Lyrics? = withContext(Dispatchers.IO) {
         val linked = preferences.getString("lyrics_${song.id}", null)
-        if (linked != null) {
+        if (song.isOnline) {
+            if (song.durationMs > 0 && appearance.getBoolean("lrclib_lyrics", false)) lrclib.lyrics(song) else null
+        } else if (linked != null) {
             readExternal(Uri.parse(linked))
         } else {
             val automatic = lyricsLock.withLock {

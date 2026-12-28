@@ -143,7 +143,7 @@ internal fun NeonPlayerStage(
         }
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            SimplePlayerAction(
+            if (!song.isOnline) SimplePlayerAction(
                 selected = song.id in state.favorites,
                 icon = { if (song.id in state.favorites) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder },
                 label = stringResource(R.string.favorites),
